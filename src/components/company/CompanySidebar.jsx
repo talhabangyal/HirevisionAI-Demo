@@ -4,7 +4,12 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Icon } from '@iconify/react';
 
-export default function CompanySidebar({ mobileOpen, onCloseMobile }) {
+export default function CompanySidebar({
+  mobileOpen,
+  onCloseMobile,
+  expanded = true,
+  onToggleExpanded,
+}) {
   const pathname = usePathname();
 
   const navItems = [
@@ -56,60 +61,132 @@ export default function CompanySidebar({ mobileOpen, onCloseMobile }) {
         />
       )}
 
-      {/* Sidebar Container */}
+      {/* Sidebar Container with dynamic width and smooth transitions */}
       <aside
-        className={`fixed top-0 bottom-0 left-0 z-50 w-20 md:w-22 bg-white border-r border-slate-200/80 flex flex-col items-center py-6 justify-between transition-transform duration-300 md:translate-x-0 ${
+        className={`fixed top-0 bottom-0 left-0 z-50 bg-white border-r border-slate-200/80 flex flex-col justify-between transition-all duration-300 ${
+          expanded ? 'w-64 px-4 py-6' : 'w-20 px-3 py-6 items-center'
+        } ${
           mobileOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full md:translate-x-0'
         }`}
       >
-        {/* Top Brand Logo Icon */}
-        <div className="flex flex-col items-center gap-6">
-          <Link
-            href="/"
-            className="w-11 h-11 rounded-2xl bg-[#1646E5] flex items-center justify-center text-white shadow-md hover:bg-[#1238BE] transition-transform active:scale-95 group relative"
-            title="Return to HireVision AI Homepage"
-          >
-            <Icon icon="solar:eye-bold" className="w-6 h-6" />
-            <span className="absolute -top-1 -right-1 w-3 h-3 rounded-full bg-[#FF5412] border-2 border-white" />
-          </Link>
+        {/* Top Header / Toggle Section */}
+        <div className="flex flex-col gap-6 w-full">
+          {expanded ? (
+            /* Full View Header: Brand + Collapse Toggle Button */
+            <div className="flex items-center justify-between px-1">
+              <Link
+                href="/"
+                className="flex items-center gap-2.5 group cursor-pointer"
+                title="Return to HireVision Homepage"
+              >
+                <div className="w-10 h-10 rounded-2xl bg-[#1646E5] flex items-center justify-center text-white shadow-md shadow-blue-600/20 shrink-0 group-hover:scale-105 transition-transform relative">
+                  <Icon icon="solar:eye-bold" className="w-5 h-5" />
+                  <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-[#FF5412] border-2 border-white" />
+                </div>
+                <div className="flex flex-col text-left">
+                  <span className="text-base font-black tracking-tight text-slate-900 font-sans uppercase leading-none">
+                    HIREVISION
+                  </span>
+                  <span className="text-[10px] font-bold text-[#FF5412] tracking-wider mt-1 uppercase">
+                    AI Platform
+                  </span>
+                </div>
+              </Link>
 
-          {/* Navigation Items (Icon centric matching reference) */}
-          <nav className="flex flex-col items-center gap-3">
+              {/* Sidebar Collapse Toggle Button */}
+              <button
+                type="button"
+                onClick={onToggleExpanded}
+                className="w-8 h-8 rounded-xl text-slate-400 hover:text-slate-800 hover:bg-slate-100 flex items-center justify-center transition-colors cursor-pointer"
+                title="Collapse Sidebar"
+                aria-label="Collapse Sidebar"
+              >
+                <Icon icon="solar:sidebar-minimalistic-bold" className="w-4 h-4" />
+              </button>
+            </div>
+          ) : (
+            /* Collapsed View Header: Expand Toggle Button (Replaces previous static Link) */
+            <div className="flex justify-center w-full">
+              <button
+                type="button"
+                onClick={onToggleExpanded}
+                className="w-11 h-11 rounded-2xl bg-[#1646E5] flex items-center justify-center text-white shadow-md hover:bg-[#1238BE] transition-transform active:scale-95 cursor-pointer group relative"
+                title="Expand Sidebar (View icon and names)"
+                aria-label="Expand Sidebar"
+              >
+                <Icon icon="solar:sidebar-minimalistic-bold" className="w-5 h-5" />
+                <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-[#FF5412] border-2 border-white animate-pulse" />
+              </button>
+            </div>
+          )}
+
+          {/* Navigation Items */}
+          <nav className="flex flex-col gap-1.5 w-full">
             {navItems.map((item) => (
               <Link
                 key={item.label}
                 href={item.href}
                 onClick={onCloseMobile}
-                className={`relative group w-11 h-11 rounded-2xl flex items-center justify-center transition-all ${
-                  item.match
-                    ? 'bg-[#1646E5] text-white shadow-md shadow-blue-600/20'
-                    : 'text-slate-400 hover:text-[#1646E5] hover:bg-slate-50'
+                className={`relative group transition-all cursor-pointer flex items-center ${
+                  expanded
+                    ? `w-full px-3.5 py-3 rounded-2xl gap-3 ${
+                        item.match
+                          ? 'bg-[#1646E5] text-white shadow-md shadow-blue-600/20 font-bold'
+                          : 'text-slate-500 hover:text-[#1646E5] hover:bg-slate-50 font-medium'
+                      }`
+                    : `w-11 h-11 mx-auto rounded-2xl justify-center ${
+                        item.match
+                          ? 'bg-[#1646E5] text-white shadow-md shadow-blue-600/20'
+                          : 'text-slate-400 hover:text-[#1646E5] hover:bg-slate-50'
+                      }`
                 }`}
-                title={item.label}
+                title={!expanded ? item.label : undefined}
               >
-                <Icon icon={item.icon} className="w-5 h-5" />
+                <Icon
+                  icon={item.icon}
+                  className={`shrink-0 ${expanded ? 'w-5 h-5' : 'w-5 h-5'}`}
+                />
 
-                {/* Desktop Tooltip */}
-                <span className="hidden md:group-hover:block absolute left-16 px-2.5 py-1 rounded-md bg-slate-900 text-white text-[11px] font-semibold whitespace-nowrap shadow-lg z-50 pointer-events-none">
-                  {item.label}
-                </span>
+                {expanded && (
+                  <span className="text-xs font-semibold whitespace-nowrap">
+                    {item.label}
+                  </span>
+                )}
+
+                {/* Collapsed view hover tooltip */}
+                {!expanded && (
+                  <span className="hidden md:group-hover:block absolute left-16 px-2.5 py-1 rounded-md bg-slate-900 text-white text-[11px] font-semibold whitespace-nowrap shadow-lg z-50 pointer-events-none">
+                    {item.label}
+                  </span>
+                )}
               </Link>
             ))}
           </nav>
         </div>
 
-        {/* Bottom Actions */}
-        <div className="flex flex-col items-center gap-4">
-          <Link
-            href="/"
-            className="w-10 h-10 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center transition-colors group relative"
-            title="Exit to Landing Page"
-          >
-            <Icon icon="solar:logout-2-linear" className="w-5 h-5" />
-            <span className="hidden md:group-hover:block absolute left-16 px-2.5 py-1 rounded-md bg-slate-900 text-white text-[11px] font-semibold whitespace-nowrap shadow-lg z-50 pointer-events-none">
-              Exit Portal
-            </span>
-          </Link>
+        {/* Bottom Actions: Exit Portal */}
+        <div className="w-full pt-4 border-t border-slate-100 flex flex-col">
+          {expanded ? (
+            <Link
+              href="/"
+              className="w-full px-3.5 py-2.5 rounded-xl text-slate-500 hover:text-slate-800 hover:bg-slate-100 flex items-center gap-3 transition-colors text-xs font-semibold cursor-pointer"
+              title="Exit to Landing Page"
+            >
+              <Icon icon="solar:logout-2-linear" className="w-5 h-5 shrink-0 text-slate-400" />
+              <span>Exit Portal</span>
+            </Link>
+          ) : (
+            <Link
+              href="/"
+              className="w-10 h-10 mx-auto rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center transition-colors group relative cursor-pointer"
+              title="Exit to Landing Page"
+            >
+              <Icon icon="solar:logout-2-linear" className="w-5 h-5" />
+              <span className="hidden md:group-hover:block absolute left-16 px-2.5 py-1 rounded-md bg-slate-900 text-white text-[11px] font-semibold whitespace-nowrap shadow-lg z-50 pointer-events-none">
+                Exit Portal
+              </span>
+            </Link>
+          )}
         </div>
       </aside>
     </>
