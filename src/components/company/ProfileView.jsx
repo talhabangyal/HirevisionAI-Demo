@@ -244,10 +244,6 @@ export default function ProfileView() {
                 ))}
               </div>
             </div>
-
-            <p className="text-[10px] text-slate-400 italic">
-              Images are stored in <span className="font-mono text-slate-500">public/company-profile/</span>
-            </p>
           </div>
         </div>
 
