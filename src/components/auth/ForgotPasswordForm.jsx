@@ -42,7 +42,7 @@ export default function ForgotPasswordForm() {
           </h3>
 
           <p className="text-xs text-slate-600 leading-relaxed max-w-sm mx-auto">
-            We've dispatched password reset instructions to{' '}
+            We&apos;ve dispatched password reset instructions to{' '}
             <strong className="text-slate-900 font-semibold">{email || 'your email'}</strong>. Please follow the link provided in the message.
           </p>
 
@@ -58,7 +58,7 @@ export default function ForgotPasswordForm() {
               onClick={() => setSubmitted(false)}
               className="w-full py-2 text-xs text-slate-500 hover:text-slate-800 font-medium transition-colors"
             >
-              Didn't receive it? Try another email
+              Didn&apos;t receive it? Try another email
             </button>
           </div>
         </div>

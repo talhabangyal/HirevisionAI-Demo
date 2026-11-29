@@ -46,10 +46,10 @@ export default function LoginForm() {
           </p>
           <div className="pt-2">
             <Link
-              href="/"
+              href="/company/dashboard"
               className="inline-block w-full py-3 rounded-xl bg-[#1646E5] text-white text-xs font-semibold hover:bg-[#1238BE] transition-colors"
             >
-              Return to Homepage
+              Go to Company Dashboard
             </Link>
           </div>
         </div>

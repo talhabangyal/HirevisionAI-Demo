@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import Image from 'next/image';
 import { Icon } from '@iconify/react';
 import AuthIllustration from './AuthIllustration';
 
@@ -56,10 +57,12 @@ export default function AuthLayout({ children }) {
             {/* Author Profile Information */}
             <div className="pt-2 flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <img
+                <Image
                   src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=160&q=80"
                   alt="Rakib Kowshar"
                   className="w-11 h-11 rounded-full object-cover grayscale contrast-125 border-2 border-white shadow-xs"
+                  width={44}
+                  height={44}
                 />
                 <div>
                   <h4 className="text-xs sm:text-sm font-bold text-slate-900">
