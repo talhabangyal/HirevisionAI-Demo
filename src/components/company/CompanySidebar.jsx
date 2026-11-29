@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 import { Icon } from '@iconify/react';
 
@@ -76,21 +77,17 @@ export default function CompanySidebar({
             <div className="flex items-center justify-between px-1">
               <Link
                 href="/"
-                className="flex items-center gap-2.5 group cursor-pointer"
+                className="flex items-center group cursor-pointer"
                 title="Return to HireVision Homepage"
               >
-                <div className="w-10 h-10 rounded-2xl bg-[#1646E5] flex items-center justify-center text-white shadow-md shadow-blue-600/20 shrink-0 group-hover:scale-105 transition-transform relative">
-                  <Icon icon="solar:eye-bold" className="w-5 h-5" />
-                  <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-[#FF5412] border-2 border-white" />
-                </div>
-                <div className="flex flex-col text-left">
-                  <span className="text-base font-black tracking-tight text-slate-900 font-sans uppercase leading-none">
-                    HIREVISION
-                  </span>
-                  <span className="text-[10px] font-bold text-[#FF5412] tracking-wider mt-1 uppercase">
-                    AI Platform
-                  </span>
-                </div>
+                <Image
+                  src="/logo/hirevision-logo.svg"
+                  alt="HireVision AI"
+                  width={140}
+                  height={32}
+                  className="h-8 w-auto object-contain group-hover:opacity-90 transition-opacity"
+                  priority
+                />
               </Link>
 
               {/* Sidebar Collapse Toggle Button */}
