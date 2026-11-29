@@ -60,7 +60,7 @@ export default function CompanyHeader({ onToggleMobileSidebar, searchPlaceholder
   const [companyName, setCompanyName] = useState('HireVision');
 
   useEffect(() => {
-    const loadCompanyData = () => {
+    const handleCompanyUpdate = () => {
       try {
         const savedLogo = localStorage.getItem('hv_company_logo');
         const savedName = localStorage.getItem('hv_company_name');
@@ -71,9 +71,8 @@ export default function CompanyHeader({ onToggleMobileSidebar, searchPlaceholder
       }
     };
 
-    loadCompanyData();
-    window.addEventListener('hv_company_updated', loadCompanyData);
-    return () => window.removeEventListener('hv_company_updated', loadCompanyData);
+    window.addEventListener('hv_company_updated', handleCompanyUpdate);
+    return () => window.removeEventListener('hv_company_updated', handleCompanyUpdate);
   }, []);
 
   // Close dropdowns when clicking outside

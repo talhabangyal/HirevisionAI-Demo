@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { Icon } from '@iconify/react';
@@ -50,38 +50,6 @@ export default function ProfileView() {
   const [logoUploadSuccess, setLogoUploadSuccess] = useState('');
 
   const logoFileInputRef = useRef(null);
-
-  // Sync with localStorage on mount
-  useEffect(() => {
-    try {
-      const storedLogo = localStorage.getItem('hv_company_logo');
-      const storedName = localStorage.getItem('hv_company_name');
-      const storedPersonal = localStorage.getItem('hv_personal_profile');
-      const storedCompany = localStorage.getItem('hv_company_data');
-
-      if (storedPersonal) {
-        const parsed = JSON.parse(storedPersonal);
-        setPersonal(parsed);
-        setTempPersonal(parsed);
-      }
-      if (storedCompany) {
-        const parsed = JSON.parse(storedCompany);
-        setCompany(parsed);
-        setTempCompany(parsed);
-      } else if (storedLogo || storedName) {
-        setCompany((prev) => ({
-          ...prev,
-          logo: storedLogo || prev.logo,
-          name: storedName || prev.name,
-        }));
-        setTempCompany((prev) => ({
-          ...prev,
-          logo: storedLogo || prev.logo,
-          name: storedName || prev.name,
-        }));
-      }
-    } catch (e) {}
-  }, []);
 
   // Personal Edit Controls
   const handleStartPersonalEdit = () => {
@@ -237,7 +205,7 @@ export default function ProfileView() {
   };
 
   return (
-    <div className="space-y-6 mx-auto">
+    <div className="space-y-6">
       
       {/* Page Title & Breadcrumb */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
