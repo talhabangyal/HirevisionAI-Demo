@@ -43,7 +43,7 @@ Emma,Watson,emma.watson@talentgroup.org,+14155550192,HR,Never`;
         const [firstName, lastName, email, phone, pos, autoDisable] = parts;
         if (firstName && lastName && email) {
           results.push({
-            id: generateCandidateId(firstName, lastName, 'hirevision'),
+            id: generateCandidateId(firstName, lastName),
             firstName,
             lastName,
             email,

@@ -1,19 +1,20 @@
 // Helper to generate candidate ID matching specification:
-// company_first and last name first letter- h-(six digit+char)
-// Example: hirevision_jd-h-7k9p2x
-export function generateCandidateId(firstName = '', lastName = '', company = 'hirevision') {
-  const compSlug = (company || 'hirevision').trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+// format: (cdt-(a to z alphabet+ 0 to 9 digit)-(6digit + char))
+// Example: cdt-sj7-8m3x4q
+export function generateCandidateId(firstName = '', lastName = '') {
   const fInitial = (firstName && firstName.trim()[0]) ? firstName.trim()[0].toLowerCase() : 'c';
-  const lInitial = (lastName && lastName.trim()[0]) ? lastName.trim()[0].toLowerCase() : 'a';
-  
-  // 6 digit+char alphanumeric string
+  const lInitial = (lastName && lastName.trim()[0]) ? lastName.trim()[0].toLowerCase() : 'd';
+  const digit = Math.floor(Math.random() * 10); // 0 to 9 digit
+  const middle = `${fInitial}${lInitial}${digit}`; // a to z alphabet + 0 to 9 digit
+
+  // 6 digit + char alphanumeric string
   const chars = '23456789abcdefghjkmnpqrstuvwxyz';
   let randomPart = '';
   for (let i = 0; i < 6; i++) {
     randomPart += chars.charAt(Math.floor(Math.random() * chars.length));
   }
 
-  return `${compSlug}_${fInitial}${lInitial}-h-${randomPart}`;
+  return `cdt-${middle}-${randomPart}`;
 }
 
 export function formatDateTime(date = new Date()) {
@@ -29,10 +30,10 @@ export function formatDateTime(date = new Date()) {
   });
 }
 
-// Initial demo candidates
+// Initial demo candidates matching new ID format: cdt-(a-z + 0-9)-(6digit+char)
 export const INITIAL_CANDIDATES = [
   {
-    id: 'hirevision_sj-h-8m3x4q',
+    id: 'cdt-sj7-8m3x4q',
     firstName: 'Sarah',
     lastName: 'Jenkins',
     email: 'sarah.jenkins@techcorp.io',
@@ -46,7 +47,7 @@ export const INITIAL_CANDIDATES = [
     status: 'active', // 'active' | 'archived'
   },
   {
-    id: 'hirevision_dm-h-5r7k9a',
+    id: 'cdt-dm4-5r7k9a',
     firstName: 'David',
     lastName: 'Mitchell',
     email: 'david.mitchell@innovate.dev',
@@ -60,7 +61,7 @@ export const INITIAL_CANDIDATES = [
     status: 'active',
   },
   {
-    id: 'hirevision_er-h-2w4y8n',
+    id: 'cdt-er9-2w4y8n',
     firstName: 'Elena',
     lastName: 'Rostova',
     email: 'elena.rostova@globaltalent.com',
@@ -74,7 +75,7 @@ export const INITIAL_CANDIDATES = [
     status: 'active',
   },
   {
-    id: 'hirevision_ak-h-9p2m6v',
+    id: 'cdt-ak3-9p2m6v',
     firstName: 'Alex',
     lastName: 'Kumar',
     email: 'alex.kumar@cloudscale.net',
@@ -88,7 +89,7 @@ export const INITIAL_CANDIDATES = [
     status: 'active',
   },
   {
-    id: 'hirevision_tw-h-3b8c5z',
+    id: 'cdt-tw8-3b8c5z',
     firstName: 'Thomas',
     lastName: 'Wright',
     email: 'thomas.wright@legacy.org',

@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { Icon } from '@iconify/react';
 
 export default function DashboardView() {
@@ -435,9 +436,11 @@ export default function DashboardView() {
                   className="p-3.5 rounded-2xl bg-[#F8FAFC] border border-slate-100 space-y-2 hover:border-slate-200 transition-colors"
                 >
                   <div className="flex items-center gap-2.5">
-                    <img
+                    <Image
                       src={t.avatar}
                       alt={t.name}
+                      width={28}
+                      height={28}
                       className="w-7 h-7 rounded-full object-cover"
                     />
                     <h4 className="text-xs font-bold text-slate-900">

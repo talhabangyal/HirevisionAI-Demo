@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Image from 'next/image';
 import { Icon } from '@iconify/react';
 
 export default function CustomerTestimonials() {
@@ -60,9 +61,11 @@ export default function CustomerTestimonials() {
             {/* Top row: Avatar + Orange Badge */}
             <div className="flex items-center justify-between z-10">
               <div className="relative">
-                <img
+                <Image
                   src={current.avatar}
                   alt={current.name}
+                  width={60}
+                  height={60}
                   className="w-15 h-15 rounded-full object-cover grayscale contrast-125 border-2 border-white shadow-xs"
                 />
               </div>

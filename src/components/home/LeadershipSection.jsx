@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import { Icon } from '@iconify/react';
 
 export default function LeadershipSection() {
@@ -69,9 +70,11 @@ export default function LeadershipSection() {
                 >
                   {/* Portrait with Badge */}
                   <div className="relative mb-4">
-                    <img
+                    <Image
                       src={member.image}
                       alt={member.name}
+                      width={80}
+                      height={80}
                       className="w-16 h-16 sm:w-20 sm:h-20 rounded-full object-cover grayscale contrast-125 border-2 border-white shadow-sm"
                     />
                     {/* Tiny Blue Badge matching reference */}
@@ -95,9 +98,11 @@ export default function LeadershipSection() {
               <div className="w-full sm:w-1/3 bg-[#F0F5FA] rounded-2xl p-6 flex flex-col items-center text-center border border-slate-200/50 hover:bg-[#E9F0F8] transition-all duration-200 hover:-translate-y-1">
                 {/* Portrait with Badge */}
                 <div className="relative mb-4">
-                  <img
+                  <Image
                     src={team[3].image}
                     alt={team[3].name}
+                    width={80}
+                    height={80}
                     className="w-16 h-16 sm:w-20 sm:h-20 rounded-full object-cover grayscale contrast-125 border-2 border-white shadow-sm"
                   />
                   <div className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-[#1646E5] text-white flex items-center justify-center shadow-xs">

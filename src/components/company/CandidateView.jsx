@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Image from 'next/image';
 import { Icon } from '@iconify/react';
 import CandidateModal from './CandidateModal';
 import CandidateCsvModal from './CandidateCsvModal';
@@ -323,9 +324,11 @@ export default function CandidateView() {
 
                         {/* Profile Image (stored in public/candidate-profile) */}
                         <td className="py-3.5 px-3">
-                          <img
+                          <Image
                             src={candidate.profileImage || '/candidate-profile/default.svg'}
                             alt={candidate.firstName}
+                            width={36}
+                            height={36}
                             className="w-9 h-9 rounded-full object-cover border border-slate-200 bg-slate-50"
                           />
                         </td>

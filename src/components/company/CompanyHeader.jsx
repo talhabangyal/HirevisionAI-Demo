@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { Icon } from '@iconify/react';
 
 export default function CompanyHeader({ onToggleMobileSidebar, searchPlaceholder = 'Search Candidate, Role, Interview ID...' }) {
@@ -91,9 +92,11 @@ export default function CompanyHeader({ onToggleMobileSidebar, searchPlaceholder
 
         {/* User Profile Pill */}
         <div className="flex items-center gap-2.5 pl-2 border-l border-slate-200">
-          <img
+          <Image
             src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=120&q=80"
             alt="Sarah Jenkins"
+            width={36}
+            height={36}
             className="w-8 h-8 sm:w-9 sm:h-9 rounded-full object-cover border border-slate-200"
           />
           <div className="hidden xl:block text-left">
