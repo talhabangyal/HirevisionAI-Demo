@@ -10,9 +10,11 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 # HireVision AI Agent Instructions & Project Log
 
-## 🚨 MANDATORY WORKFLOW RULE: Automatic Git Push on Changes
+## 🚨 MANDATORY WORKFLOW RULES
+
+### 1. Automatic Git Push on Code Changes
 > [!IMPORTANT]
-> **Every time you add, modify, delete, or update any code or files in this project, you MUST automatically commit the changes and push them to GitHub.**
+> **Every time you add, modify, delete, or update any code or tracked files in this project, you MUST automatically commit the changes and push them to GitHub.**
 > - **Remote Repository**: `https://github.com/talhabangyal/HirevisionAI-Demo.git`
 > - **Branch**: `main`
 > - **Workflow**:
@@ -20,6 +22,14 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 >   2. Create a clear descriptive commit message: `git commit -m "..."`
 >   3. Push immediately to remote: `git push origin main`
 >   4. Verify the push succeeded before completing your response.
+
+### 2. Local `md/` Folder for Task & Planning Tracking (DO NOT PUSH TO GITHUB)
+> [!IMPORTANT]
+> **Maintain a dedicated `md/` folder in the project root to document and track everything we should add, edit, or delete.**
+> - **Location**: `c:\Development\hrievision-demo\md\`
+> - **Purpose**: Track planned tasks, upcoming features, architectural decisions, and change logs.
+> - **Git Exclusion**: The `md/` folder and its `.md` files **MUST NOT** be pushed to GitHub. They are strictly excluded in `.gitignore` (`/md/`, `md/`).
+> - **Action Required**: Whenever working on adding, editing, or deleting project features, update the local markdown files in `md/` (e.g. `md/changelog-and-tasks.md`) to keep track of the roadmap.
 
 ---
 
