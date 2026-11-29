@@ -55,6 +55,27 @@ export default function CompanyHeader({ onToggleMobileSidebar, searchPlaceholder
   const notifRef = useRef(null);
   const profileRef = useRef(null);
 
+  // Dynamic Company Logo (updated from Company Details page)
+  const [companyLogo, setCompanyLogo] = useState(null);
+  const [companyName, setCompanyName] = useState('HireVision');
+
+  useEffect(() => {
+    const loadCompanyData = () => {
+      try {
+        const savedLogo = localStorage.getItem('hv_company_logo');
+        const savedName = localStorage.getItem('hv_company_name');
+        if (savedLogo) setCompanyLogo(savedLogo);
+        if (savedName) setCompanyName(savedName);
+      } catch (e) {
+        // Safe localStorage access
+      }
+    };
+
+    loadCompanyData();
+    window.addEventListener('hv_company_updated', loadCompanyData);
+    return () => window.removeEventListener('hv_company_updated', loadCompanyData);
+  }, []);
+
   // Close dropdowns when clicking outside
   useEffect(() => {
     function handleClickOutside(event) {
@@ -90,11 +111,26 @@ export default function CompanyHeader({ onToggleMobileSidebar, searchPlaceholder
         </button>
 
         {/* Company Brand Logo */}
-        <Link href="/company/dashboard" className="flex items-center gap-1.5 group cursor-pointer">
-          <span className="text-lg sm:text-xl font-black tracking-tight text-[#1646E5] uppercase font-sans">
-            HIREVISION
-          </span>
-          <span className="w-2 h-2 rounded-full bg-[#FF5412] -ml-0.5 mt-1 animate-pulse" />
+        <Link href="/company/dashboard" className="flex items-center gap-2 group cursor-pointer">
+          {companyLogo ? (
+            <div className="relative h-8 max-w-[140px] flex items-center">
+              <Image
+                src={companyLogo}
+                alt={companyName || 'Company Logo'}
+                width={120}
+                height={32}
+                className="max-h-8 w-auto object-contain"
+                unoptimized
+              />
+            </div>
+          ) : (
+            <div className="flex items-center gap-1.5">
+              <span className="text-lg sm:text-xl font-black tracking-tight text-[#1646E5] uppercase font-sans">
+                {companyName || 'HIREVISION'}
+              </span>
+              <span className="w-2 h-2 rounded-full bg-[#FF5412] -ml-0.5 mt-1 animate-pulse" />
+            </div>
+          )}
           <span className="hidden sm:inline-block text-[11px] font-bold text-slate-400 border-l border-slate-200 pl-2 ml-1 uppercase tracking-wider">
             Enterprise Portal
           </span>

@@ -1,0 +1,46 @@
+import { NextResponse } from 'next/server';
+import fs from 'fs/promises';
+import path from 'path';
+
+export async function POST(request) {
+  try {
+    const formData = await request.formData();
+    const file = formData.get('file');
+    const companyName = formData.get('companyName') || 'company';
+
+    if (!file || typeof file === 'string') {
+      return NextResponse.json({ error: 'No file provided' }, { status: 400 });
+    }
+
+    const bytes = await file.arrayBuffer();
+    const buffer = Buffer.from(bytes);
+
+    // Sanitize company name to produce format: (companyname-logo.ext)
+    const ext = path.extname(file.name) || '.png';
+    const cleanCompany = String(companyName)
+      .toLowerCase()
+      .trim()
+      .replace(/[^a-z0-9]/g, '');
+    const safeName = cleanCompany || 'company';
+    const fileName = `${safeName}-logo${ext}`;
+
+    const logoDir = path.join(process.cwd(), 'public', 'logo');
+    await fs.mkdir(logoDir, { recursive: true });
+
+    const filePath = path.join(logoDir, fileName);
+    await fs.writeFile(filePath, buffer);
+
+    const publicPath = `/logo/${fileName}`;
+
+    return NextResponse.json({
+      success: true,
+      filePath: publicPath,
+    });
+  } catch (error) {
+    console.error('Error saving company logo:', error);
+    return NextResponse.json(
+      { error: 'Failed to upload company logo' },
+      { status: 500 }
+    );
+  }
+}
