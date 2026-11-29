@@ -75,22 +75,14 @@ export default function LoginForm() {
             />
           </div>
 
-          {/* Password Input Field with Eye Toggle */}
+          {/* Password Input Field with Eye Toggle (Clean - no reset link inside) */}
           <div className="relative border border-slate-200 rounded-xl px-4 pt-2.5 pb-2 focus-within:border-[#1646E5] focus-within:ring-2 focus-within:ring-[#1646E5]/15 transition-all bg-white">
-            <div className="flex items-center justify-between">
-              <label 
-                htmlFor="password"
-                className="block text-[11px] font-medium text-slate-400 select-none leading-none mb-1"
-              >
-                Password
-              </label>
-              <Link 
-                href="/auth/forgot-password" 
-                className="text-[11px] font-semibold text-[#1646E5] hover:underline"
-              >
-                Forgot?
-              </Link>
-            </div>
+            <label 
+              htmlFor="password"
+              className="block text-[11px] font-medium text-slate-400 select-none leading-none mb-1"
+            >
+              Password
+            </label>
             <div className="flex items-center justify-between gap-2">
               <input
                 id="password"
@@ -180,15 +172,15 @@ export default function LoginForm() {
             </button>
           </div>
 
-          {/* Sign Up Footer */}
+          {/* Reset Password Footer Link (Placed here as requested) */}
           <div className="pt-4 text-center">
             <p className="text-xs text-slate-500 font-medium">
-              Don't have an account?{' '}
+              Forgot your password?{' '}
               <Link
                 href="/auth/forgot-password"
                 className="text-[#1646E5] font-semibold hover:underline cursor-pointer"
               >
-                Sign Up
+                Reset Password
               </Link>
             </p>
           </div>
