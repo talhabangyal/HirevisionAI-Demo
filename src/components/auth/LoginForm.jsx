@@ -75,7 +75,7 @@ export default function LoginForm() {
             />
           </div>
 
-          {/* Password Input Field with Eye Toggle (Clean - no reset link inside) */}
+          {/* Password Input Field with Eye Toggle */}
           <div className="relative border border-slate-200 rounded-xl px-4 pt-2.5 pb-2 focus-within:border-[#1646E5] focus-within:ring-2 focus-within:ring-[#1646E5]/15 transition-all bg-white">
             <label 
               htmlFor="password"
@@ -120,59 +120,7 @@ export default function LoginForm() {
             )}
           </button>
 
-          {/* Divider "or" matching reference */}
-          <div className="relative flex items-center justify-center py-2">
-            <div className="w-full border-t border-slate-200" />
-            <span className="absolute bg-white px-3 text-[11px] text-slate-400 font-medium">
-              or
-            </span>
-          </div>
-
-          {/* Social Sign-in Buttons */}
-          <div className="space-y-2.5">
-            {/* Google Sign In */}
-            <button
-              type="button"
-              onClick={() => handleSubmit({ preventDefault: () => {} })}
-              className="w-full py-3 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-[13px] font-semibold flex items-center justify-center gap-3 transition-colors cursor-pointer shadow-2xs"
-            >
-              {/* Google colored G icon */}
-              <svg className="w-4 h-4" viewBox="0 0 24 24">
-                <path
-                  fill="#4285F4"
-                  d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"
-                />
-                <path
-                  fill="#34A853"
-                  d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.1-6.72-4.93H1.25v3.15C3.26 21.36 7.33 24 12 24z"
-                />
-                <path
-                  fill="#FBBC05"
-                  d="M5.28 14.27c-.25-.72-.38-1.49-.38-2.27s.14-1.55.38-2.27V6.58H1.25C.45 8.18 0 9.99 0 12s.45 3.82 1.25 5.42l4.03-3.15z"
-                />
-                <path
-                  fill="#EA4335"
-                  d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.33 0 3.26 2.64 1.25 6.58l4.03 3.15c.95-2.83 3.6-4.98 6.72-4.98z"
-                />
-              </svg>
-              <span>Continue with Google</span>
-            </button>
-
-            {/* Apple Sign In */}
-            <button
-              type="button"
-              onClick={() => handleSubmit({ preventDefault: () => {} })}
-              className="w-full py-3 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-[13px] font-semibold flex items-center justify-center gap-3 transition-colors cursor-pointer shadow-2xs"
-            >
-              {/* Apple icon */}
-              <svg className="w-4 h-4 fill-current text-slate-900" viewBox="0 0 24 24">
-                <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.37c.62-.75 1.04-1.8 0.92-2.85-.9.04-1.98.6-2.61 1.34-.55.63-.99 1.66-.86 2.68 1.01.08 2.02-.52 2.55-1.17z" />
-              </svg>
-              <span>Continue with Apple</span>
-            </button>
-          </div>
-
-          {/* Reset Password Footer Link (Placed here as requested) */}
+          {/* Reset Password Footer Link */}
           <div className="pt-4 text-center">
             <p className="text-xs text-slate-500 font-medium">
               Forgot your password?{' '}
