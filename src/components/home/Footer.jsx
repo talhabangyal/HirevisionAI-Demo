@@ -1,5 +1,7 @@
 'use client';
 
+import Link from 'next/link';
+
 export default function Footer({ onOpenDemo }) {
   return (
     <footer className="w-full bg-white pt-16 pb-12 border-t border-slate-200">
@@ -23,6 +25,11 @@ export default function Footer({ onOpenDemo }) {
                 <a href="#faq" className="hover:text-[#1646E5] transition-colors">
                   FAQ
                 </a>
+              </li>
+              <li>
+                <Link href="/auth/login" className="hover:text-[#1646E5] transition-colors">
+                  Portal Log In
+                </Link>
               </li>
               <li>
                 <button 

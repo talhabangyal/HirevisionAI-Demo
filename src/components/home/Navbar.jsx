@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { Icon } from '@iconify/react';
 
 export default function Navbar({ onOpenDemo }) {
@@ -26,15 +27,15 @@ export default function Navbar({ onOpenDemo }) {
       <div className="max-w-7xl mx-auto px-6 sm:px-8 lg:px-12 h-20 flex items-center justify-between">
         
         {/* Brand Logo matching NECTO style */}
-        <a 
-          href="#" 
+        <Link 
+          href="/" 
           className="flex items-center gap-2 group cursor-pointer"
         >
           <span className="text-xl sm:text-2xl font-black tracking-tight text-[#1646E5] uppercase font-sans">
             HIREVISION
           </span>
           <span className="w-2 h-2 rounded-full bg-[#FF5412] -ml-0.5 mt-2 animate-pulse" />
-        </a>
+        </Link>
 
         {/* Desktop Nav Links */}
         <nav className="hidden md:flex items-center gap-9">
@@ -49,8 +50,14 @@ export default function Navbar({ onOpenDemo }) {
           ))}
         </nav>
 
-        {/* Right CTA Button */}
-        <div className="hidden md:flex items-center">
+        {/* Right CTA & Login Buttons */}
+        <div className="hidden md:flex items-center gap-5">
+          <Link
+            href="/auth/login"
+            className="text-xs sm:text-[13px] font-semibold text-slate-700 hover:text-[#1646E5] transition-colors cursor-pointer"
+          >
+            Log In
+          </Link>
           <button
             onClick={() => onOpenDemo('contact')}
             className="bg-[#1646E5] hover:bg-[#1238BE] text-white text-xs sm:text-sm font-semibold px-6 py-2.5 rounded-lg shadow-sm hover:shadow-md transition-all active:scale-95 cursor-pointer"
@@ -61,6 +68,12 @@ export default function Navbar({ onOpenDemo }) {
 
         {/* Mobile Hamburger Toggle */}
         <div className="flex md:hidden items-center gap-3">
+          <Link
+            href="/auth/login"
+            className="text-xs font-semibold text-slate-700 hover:text-[#1646E5] px-2 py-1"
+          >
+            Log In
+          </Link>
           <button
             onClick={() => onOpenDemo('contact')}
             className="bg-[#1646E5] text-white text-xs font-semibold px-4 py-2 rounded-lg"
@@ -89,15 +102,23 @@ export default function Navbar({ onOpenDemo }) {
               {link.label}
             </button>
           ))}
-          <button
-            onClick={() => {
-              setMobileMenuOpen(false);
-              onOpenDemo('contact');
-            }}
-            className="w-full bg-[#1646E5] text-white text-sm font-semibold py-2.5 rounded-lg text-center mt-2"
-          >
-            Contact Us
-          </button>
+          <div className="pt-2 border-t border-slate-100 flex flex-col gap-2">
+            <Link
+              href="/auth/login"
+              className="w-full text-center py-2.5 text-sm font-semibold text-[#1646E5] bg-blue-50 rounded-lg"
+            >
+              Log In to Workspace
+            </Link>
+            <button
+              onClick={() => {
+                setMobileMenuOpen(false);
+                onOpenDemo('contact');
+              }}
+              className="w-full bg-[#1646E5] text-white text-sm font-semibold py-2.5 rounded-lg text-center"
+            >
+              Contact Us
+            </button>
+          </div>
         </div>
       )}
     </header>
