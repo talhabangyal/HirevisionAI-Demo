@@ -17,27 +17,19 @@ export default function Footer({ onOpenDemo }) {
             </h4>
             <ul className="space-y-2.5 text-xs text-slate-500 font-medium">
               <li>
-                <a href="#about" className="hover:text-[#1646E5] transition-colors">
+                <Link href="/pages/about" className="hover:text-[#1646E5] transition-colors">
                   About
-                </a>
-              </li>
-              <li>
-                <a href="#faq" className="hover:text-[#1646E5] transition-colors">
-                  FAQ
-                </a>
-              </li>
-              <li>
-                <Link href="/auth/login" className="hover:text-[#1646E5] transition-colors">
-                  Portal Log In
                 </Link>
               </li>
               <li>
-                <button 
-                  onClick={() => onOpenDemo('footer-contact')}
-                  className="hover:text-[#1646E5] transition-colors cursor-pointer"
-                >
+                <Link href="/pages/faq" className="hover:text-[#1646E5] transition-colors">
+                  FAQ
+                </Link>
+              </li>
+              <li>
+                <Link href="/pages/contact" className="hover:text-[#1646E5] transition-colors">
                   Contact
-                </button>
+                </Link>
               </li>
             </ul>
           </div>
@@ -49,36 +41,24 @@ export default function Footer({ onOpenDemo }) {
             </h4>
             <ul className="space-y-2.5 text-xs text-slate-500 font-medium uppercase">
               <li>
-                <button 
-                  onClick={() => onOpenDemo('h-voice')}
-                  className="hover:text-[#1646E5] transition-colors cursor-pointer"
-                >
+                <Link href="/product/h-voice" className="hover:text-[#1646E5] transition-colors">
                   H-VOICE
-                </button>
+                </Link>
               </li>
               <li>
-                <button 
-                  onClick={() => onOpenDemo('h-screen')}
-                  className="hover:text-[#1646E5] transition-colors cursor-pointer"
-                >
+                <Link href="/product/h-screen" className="hover:text-[#1646E5] transition-colors">
                   H-SCREEN
-                </button>
+                </Link>
               </li>
               <li>
-                <button 
-                  onClick={() => onOpenDemo('h-route')}
-                  className="hover:text-[#1646E5] transition-colors cursor-pointer"
-                >
+                <Link href="/product/h-route" className="hover:text-[#1646E5] transition-colors">
                   H-ROUTE
-                </button>
+                </Link>
               </li>
               <li>
-                <button 
-                  onClick={() => onOpenDemo('h-shield')}
-                  className="hover:text-[#1646E5] transition-colors cursor-pointer"
-                >
+                <Link href="/product/h-shield" className="hover:text-[#1646E5] transition-colors">
                   H-SHIELD
-                </button>
+                </Link>
               </li>
             </ul>
           </div>
@@ -113,15 +93,21 @@ export default function Footer({ onOpenDemo }) {
 
         </div>
 
-        {/* Bottom Copyright */}
+        {/* Bottom Copyright & Policy Links */}
         <div className="mt-14 pt-8 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between text-[11px] text-slate-400">
           <p>
             All rights reserved. © HIREVISION AI 2026
           </p>
-          <div className="flex gap-6 mt-3 sm:mt-0">
-            <a href="#" className="hover:text-slate-600">Privacy Policy</a>
-            <a href="#" className="hover:text-slate-600">Terms of Service</a>
-            <a href="#" className="hover:text-slate-600">Security & Compliance</a>
+          <div className="flex flex-wrap gap-6 mt-3 sm:mt-0">
+            <Link href="/policies/privacy-policy" className="hover:text-slate-600 transition-colors">
+              Privacy Policy
+            </Link>
+            <Link href="/policies/terms-of-service" className="hover:text-slate-600 transition-colors">
+              Terms of Service
+            </Link>
+            <Link href="/policies/security-compliance" className="hover:text-slate-600 transition-colors">
+              Security & Compliance
+            </Link>
           </div>
         </div>
 

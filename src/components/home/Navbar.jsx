@@ -2,23 +2,36 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { usePathname, useRouter } from 'next/navigation';
 import { Icon } from '@iconify/react';
 
 export default function Navbar({ onOpenDemo }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const pathname = usePathname();
+  const router = useRouter();
 
   const navLinks = [
-    { label: 'Products', href: '#products' },
-    { label: 'Team', href: '#team' },
-    { label: 'Events', href: '#events' },
-    { label: 'Customers', href: '#customers' },
+    { label: 'Products', href: '/#products', isAnchor: true },
+    { label: 'About', href: '/pages/about', isAnchor: false },
+    { label: 'Team', href: '/#team', isAnchor: true },
+    { label: 'FAQ', href: '/pages/faq', isAnchor: false },
+    { label: 'Contact', href: '/pages/contact', isAnchor: false },
   ];
 
-  const handleScroll = (href) => {
+  const handleNavClick = (link) => {
     setMobileMenuOpen(false);
-    const element = document.querySelector(href);
-    if (element) {
-      element.scrollIntoView({ behavior: 'smooth' });
+    if (link.isAnchor) {
+      if (pathname === '/') {
+        const id = link.href.replace('/#', '');
+        const elem = document.getElementById(id);
+        if (elem) {
+          elem.scrollIntoView({ behavior: 'smooth' });
+          return;
+        }
+      }
+      router.push(link.href);
+    } else {
+      router.push(link.href);
     }
   };
 
@@ -38,12 +51,16 @@ export default function Navbar({ onOpenDemo }) {
         </Link>
 
         {/* Desktop Nav Links */}
-        <nav className="hidden md:flex items-center gap-9">
+        <nav className="hidden md:flex items-center gap-8">
           {navLinks.map((link) => (
             <button
               key={link.label}
-              onClick={() => handleScroll(link.href)}
-              className="text-xs sm:text-[13px] font-semibold text-slate-700 hover:text-[#1646E5] transition-colors cursor-pointer"
+              onClick={() => handleNavClick(link)}
+              className={`text-xs sm:text-[13px] font-semibold transition-colors cursor-pointer ${
+                pathname === link.href
+                  ? 'text-[#1646E5] font-bold'
+                  : 'text-slate-700 hover:text-[#1646E5]'
+              }`}
             >
               {link.label}
             </button>
@@ -51,7 +68,7 @@ export default function Navbar({ onOpenDemo }) {
         </nav>
 
         {/* Right CTA & Login Buttons */}
-        <div className="hidden md:flex items-center gap-5">
+        <div className="hidden md:flex items-center gap-4">
           <Link
             href="/auth/login"
             className="text-xs sm:text-[13px] font-semibold text-slate-700 hover:text-[#1646E5] transition-colors cursor-pointer"
@@ -59,15 +76,15 @@ export default function Navbar({ onOpenDemo }) {
             Log In
           </Link>
           <button
-            onClick={() => onOpenDemo('contact')}
-            className="bg-[#1646E5] hover:bg-[#1238BE] text-white text-xs sm:text-sm font-semibold px-6 py-2.5 rounded-lg shadow-sm hover:shadow-md transition-all active:scale-95 cursor-pointer"
+            onClick={() => (onOpenDemo ? onOpenDemo('navbar-contact') : router.push('/pages/contact'))}
+            className="bg-[#1646E5] hover:bg-[#1238BE] text-white text-xs sm:text-sm font-semibold px-5 py-2.5 rounded-xl shadow-sm hover:shadow-md transition-all active:scale-95 cursor-pointer"
           >
-            Contact
+            Book a Demo
           </button>
         </div>
 
         {/* Mobile Hamburger Toggle */}
-        <div className="flex md:hidden items-center gap-3">
+        <div className="flex md:hidden items-center gap-2">
           <Link
             href="/auth/login"
             className="text-xs font-semibold text-slate-700 hover:text-[#1646E5] px-2 py-1"
@@ -75,10 +92,10 @@ export default function Navbar({ onOpenDemo }) {
             Log In
           </Link>
           <button
-            onClick={() => onOpenDemo('contact')}
-            className="bg-[#1646E5] text-white text-xs font-semibold px-4 py-2 rounded-lg"
+            onClick={() => (onOpenDemo ? onOpenDemo('navbar-contact') : router.push('/pages/contact'))}
+            className="bg-[#1646E5] text-white text-xs font-semibold px-3 py-1.5 rounded-lg"
           >
-            Contact
+            Demo
           </button>
           <button
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
@@ -96,27 +113,28 @@ export default function Navbar({ onOpenDemo }) {
           {navLinks.map((link) => (
             <button
               key={link.label}
-              onClick={() => handleScroll(link.href)}
+              onClick={() => handleNavClick(link)}
               className="block w-full text-left py-2 text-sm font-semibold text-slate-700 hover:text-[#1646E5]"
             >
               {link.label}
             </button>
           ))}
-          <div className="pt-2 border-t border-slate-100 flex flex-col gap-2">
+          <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
             <Link
               href="/auth/login"
-              className="w-full text-center py-2.5 text-sm font-semibold text-[#1646E5] bg-blue-50 rounded-lg"
+              className="text-sm font-semibold text-slate-700 hover:text-[#1646E5]"
             >
-              Log In to Workspace
+              Log In
             </Link>
             <button
               onClick={() => {
                 setMobileMenuOpen(false);
-                onOpenDemo('contact');
+                if (onOpenDemo) onOpenDemo('mobile-contact');
+                else router.push('/pages/contact');
               }}
-              className="w-full bg-[#1646E5] text-white text-sm font-semibold py-2.5 rounded-lg text-center"
+              className="bg-[#1646E5] text-white text-xs font-semibold px-4 py-2 rounded-lg"
             >
-              Contact Us
+              Book a Demo
             </button>
           </div>
         </div>
