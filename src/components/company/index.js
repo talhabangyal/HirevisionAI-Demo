@@ -5,4 +5,6 @@ export { default as DashboardView } from './DashboardView';
 export { default as CandidateView } from './CandidateView';
 export { default as CandidateModal } from './CandidateModal';
 export { default as CandidateCsvModal } from './CandidateCsvModal';
+export { default as ProfileView } from './ProfileView';
+export { default as NotificationsView } from './NotificationsView';
 export * from './candidateUtils';
