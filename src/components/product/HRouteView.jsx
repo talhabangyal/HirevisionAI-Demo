@@ -1,9 +1,20 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
 import { Icon } from '@iconify/react';
+import DemoModal from '@/components/home/DemoModal';
 
 export default function HRouteView({ onOpenDemo }) {
+  const [demoOpen, setDemoOpen] = useState(false);
+  const [demoMode, setDemoMode] = useState('h-route');
+
+  const handleOpenModal = (mode = 'h-route') => {
+    setDemoMode(mode);
+    setDemoOpen(true);
+    onOpenDemo?.(mode);
+  };
+
   const capabilities = [
     {
       icon: 'solar:tuning-bold',
@@ -35,18 +46,18 @@ export default function HRouteView({ onOpenDemo }) {
   ];
 
   return (
-    <div className="bg-white">
+    <div className="bg-white w-full">
       
       {/* Hero */}
       <section className="relative pt-20 pb-16 sm:pt-24 sm:pb-20 overflow-hidden bg-gradient-to-b from-[#F4F7FC]/80 via-white to-white">
-        <div className="max-w-7xl mx-auto px-6 sm:px-8 lg:px-12 text-center relative z-10">
+        <div className="w-full mx-auto px-6 sm:px-8 lg:px-12 text-center relative z-10">
           
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-50 border border-blue-200/60 text-[#1646E5] text-xs font-bold uppercase tracking-wider mb-6">
             <span className="w-2 h-2 rounded-full bg-[#FF5412] animate-pulse" />
             <span>Automated Scoring & ATS Pipeline Orchestration</span>
           </div>
 
-          <h1 className="text-3xl sm:text-5xl lg:text-6xl font-black text-slate-900 tracking-tight max-w-4xl mx-auto leading-tight">
+          <h1 className="text-3xl sm:text-5xl lg:text-6xl font-black text-slate-900 tracking-tight mx-auto leading-tight">
             H-ROUTE: Instant <span className="text-[#1646E5]">Candidate Scoring</span> & Automated ATS Workflows.
           </h1>
 
@@ -56,7 +67,7 @@ export default function HRouteView({ onOpenDemo }) {
 
           <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
             <button
-              onClick={() => onOpenDemo?.('h-route-hero')}
+              onClick={() => handleOpenModal('h-route-hero')}
               className="px-7 py-3.5 rounded-xl bg-[#1646E5] hover:bg-[#1238BE] text-white text-xs sm:text-sm font-bold shadow-md hover:shadow-lg transition-all active:scale-95 cursor-pointer flex items-center gap-2"
             >
               <Icon icon="solar:routing-2-bold" className="w-4 h-4 text-[#FF5412]" />
@@ -121,7 +132,7 @@ export default function HRouteView({ onOpenDemo }) {
 
       {/* Metrics Row */}
       <section className="py-12 bg-white border-y border-slate-100">
-        <div className="max-w-7xl mx-auto px-6 sm:px-8 lg:px-12">
+        <div className="w-full mx-auto px-6 sm:px-8 lg:px-12">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-6 sm:gap-8">
             {metrics.map((m, idx) => (
               <div key={idx} className="p-6 rounded-3xl bg-[#F8FAFC] border border-slate-200/70 text-center">
@@ -136,7 +147,7 @@ export default function HRouteView({ onOpenDemo }) {
 
       {/* Capabilities */}
       <section className="py-20 sm:py-24 bg-white">
-        <div className="max-w-7xl mx-auto px-6 sm:px-8 lg:px-12">
+        <div className="w-full mx-auto px-6 sm:px-8 lg:px-12">
           <div className="text-center max-w-3xl mx-auto mb-16">
             <span className="text-xs font-bold text-[#FF5412] uppercase tracking-wider">
               CORE CAPABILITIES
@@ -162,7 +173,7 @@ export default function HRouteView({ onOpenDemo }) {
 
       {/* Book a Demo Banner */}
       <section className="pb-24">
-        <div className="max-w-5xl mx-auto px-6 sm:px-8">
+        <div className="w-full mx-auto px-6 sm:px-8">
           <div className="rounded-3xl bg-gradient-to-r from-[#1646E5] to-[#1238BE] p-8 sm:p-12 text-white text-center shadow-2xl relative overflow-hidden">
             <h2 className="text-2xl sm:text-4xl font-extrabold tracking-tight">
               Automate your ATS pipeline with H-Route
@@ -172,7 +183,7 @@ export default function HRouteView({ onOpenDemo }) {
             </p>
             <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
               <button
-                onClick={() => onOpenDemo?.('h-route-cta')}
+                onClick={() => handleOpenModal('h-route-cta')}
                 className="px-7 py-3.5 rounded-xl bg-white text-[#1646E5] font-bold text-xs sm:text-sm shadow-md hover:bg-blue-50 transition-colors cursor-pointer"
               >
                 Book a Live H-Route Demo
@@ -187,6 +198,13 @@ export default function HRouteView({ onOpenDemo }) {
           </div>
         </div>
       </section>
+
+      {/* Demo Modal */}
+      <DemoModal
+        isOpen={demoOpen}
+        mode={demoMode}
+        onClose={() => setDemoOpen(false)}
+      />
 
     </div>
   );

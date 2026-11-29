@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { Icon } from '@iconify/react';
+import DemoModal from '@/components/home/DemoModal';
 
 const FAQ_DATA = [
   {
@@ -58,6 +59,14 @@ export default function FaqView({ onOpenDemo }) {
   const [activeCategory, setActiveCategory] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [openItems, setOpenItems] = useState({ 0: true, 1: true });
+  const [demoOpen, setDemoOpen] = useState(false);
+  const [demoMode, setDemoMode] = useState('demo');
+
+  const handleOpenModal = (mode = 'demo') => {
+    setDemoMode(mode);
+    setDemoOpen(true);
+    onOpenDemo?.(mode);
+  };
 
   const toggleItem = (idx) => {
     setOpenItems((prev) => ({
@@ -75,11 +84,11 @@ export default function FaqView({ onOpenDemo }) {
   });
 
   return (
-    <div className="bg-white">
+    <div className="bg-white w-full">
       
       {/* Hero Header */}
       <section className="pt-20 pb-14 bg-gradient-to-b from-[#F4F7FC]/80 via-white to-white text-center">
-        <div className="max-w-4xl mx-auto px-6">
+        <div className="w-full mx-auto px-6 sm:px-8 lg:px-12">
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-50 border border-blue-200/60 text-[#1646E5] text-xs font-bold uppercase tracking-wider mb-5">
             <span className="w-2 h-2 rounded-full bg-[#FF5412]" />
             <span>Frequently Asked Questions</span>
@@ -109,7 +118,7 @@ export default function FaqView({ onOpenDemo }) {
 
       {/* Category Pills */}
       <section className="py-6 border-b border-slate-100">
-        <div className="max-w-4xl mx-auto px-6 flex items-center justify-center flex-wrap gap-2">
+        <div className="w-full mx-auto px-6 sm:px-8 lg:px-12 flex items-center justify-center flex-wrap gap-2">
           {CATEGORIES.map((cat) => (
             <button
               key={cat}
@@ -128,7 +137,7 @@ export default function FaqView({ onOpenDemo }) {
 
       {/* FAQ Accordion List */}
       <section className="py-16 sm:py-20">
-        <div className="max-w-3xl mx-auto px-6 space-y-4">
+        <div className="w-full mx-auto px-6 sm:px-8 lg:px-12 space-y-4 max-w-5xl">
           {filteredFaqs.length > 0 ? (
             filteredFaqs.map((faq, idx) => {
               const isOpen = !!openItems[idx];
@@ -179,7 +188,7 @@ export default function FaqView({ onOpenDemo }) {
 
       {/* Still Have Questions Box */}
       <section className="pb-20">
-        <div className="max-w-3xl mx-auto px-6">
+        <div className="w-full mx-auto px-6 sm:px-8 lg:px-12 max-w-5xl">
           <div className="p-8 sm:p-10 rounded-3xl bg-[#F8FAFC] border border-slate-200/80 text-center space-y-4">
             <div className="w-12 h-12 rounded-2xl bg-blue-50 text-[#1646E5] flex items-center justify-center mx-auto">
               <Icon icon="solar:chat-round-dots-bold" className="w-6 h-6" />
@@ -190,7 +199,7 @@ export default function FaqView({ onOpenDemo }) {
             </p>
             <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
               <button
-                onClick={() => onOpenDemo?.('faq-box')}
+                onClick={() => handleOpenModal('faq-box')}
                 className="px-6 py-2.5 rounded-xl bg-[#1646E5] hover:bg-[#1238BE] text-white text-xs font-semibold shadow-sm transition-all cursor-pointer"
               >
                 Book a Demo
@@ -205,6 +214,13 @@ export default function FaqView({ onOpenDemo }) {
           </div>
         </div>
       </section>
+
+      {/* Interactive Modal Popup */}
+      <DemoModal
+        isOpen={demoOpen}
+        mode={demoMode}
+        onClose={() => setDemoOpen(false)}
+      />
 
     </div>
   );

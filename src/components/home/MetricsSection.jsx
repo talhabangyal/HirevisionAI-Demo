@@ -22,7 +22,7 @@ export default function MetricsSection() {
 
   return (
     <section className="w-full py-14 sm:py-20 bg-white">
-      <div className="max-w-7xl mx-auto px-6 sm:px-8 lg:px-12">
+      <div className="w-full mx-auto px-6 sm:px-8 lg:px-12">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
           {stats.map((item, idx) => (
             <div

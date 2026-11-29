@@ -43,7 +43,7 @@ export default function CustomerTestimonials() {
 
   return (
     <section id="customers" className="w-full py-16 sm:py-24 bg-white overflow-hidden">
-      <div className="max-w-7xl mx-auto px-6 sm:px-8 lg:px-12">
+      <div className="w-full mx-auto px-6 sm:px-8 lg:px-12">
         
         {/* Section Heading */}
         <div className="text-center mb-12 sm:mb-16">
@@ -53,7 +53,7 @@ export default function CustomerTestimonials() {
         </div>
 
         {/* Testimonial Dual-Card Structure matching the image */}
-        <div className="max-w-4xl mx-auto flex flex-col md:flex-row items-center md:items-stretch gap-4 sm:gap-6">
+        <div className="w-full mx-auto flex flex-col md:flex-row items-center md:items-stretch gap-4 sm:gap-6">
           
           {/* Left Card: Light Blue Profile Card with Avatar, Orange Badge, and 3D Ribbon Slice */}
           <div className="w-full md:w-64 bg-[#D4E8FC] rounded-3xl p-6 sm:p-7 flex flex-col justify-between relative overflow-hidden border border-blue-200/50 shadow-xs shrink-0 min-h-[220px]">

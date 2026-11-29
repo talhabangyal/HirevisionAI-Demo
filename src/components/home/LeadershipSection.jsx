@@ -29,7 +29,7 @@ export default function LeadershipSection() {
 
   return (
     <section id="team" className="relative w-full py-16 sm:py-24 bg-white overflow-hidden">
-      <div className="max-w-7xl mx-auto px-6 sm:px-8 lg:px-12">
+      <div className="w-full mx-auto px-6 sm:px-8 lg:px-12">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
           
           {/* Left Column: Soft Blue Brand Card */}

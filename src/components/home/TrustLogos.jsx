@@ -12,7 +12,7 @@ export default function TrustLogos() {
 
   return (
     <section className="w-full py-12 bg-white border-t border-b border-slate-100">
-      <div className="max-w-7xl mx-auto px-6 sm:px-8 lg:px-12 text-center">
+      <div className="w-full mx-auto px-6 sm:px-8 lg:px-12 text-center">
         
         {/* Subtitle */}
         <p className="text-xs sm:text-[13px] font-medium text-slate-500 tracking-wide mb-8">

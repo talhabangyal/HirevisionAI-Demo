@@ -54,7 +54,7 @@ export default function TermsOfServiceView() {
       
       {/* Policy Hero */}
       <section className="pt-20 pb-12 bg-gradient-to-b from-[#F4F7FC]/80 via-white to-white text-center">
-        <div className="max-w-4xl mx-auto px-6">
+        <div className="w-full mx-auto px-6 sm:px-8 lg:px-12">
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-50 border border-blue-200/60 text-[#1646E5] text-xs font-bold uppercase tracking-wider mb-5">
             <Icon icon="solar:document-text-bold" className="w-4 h-4" />
             <span>Master Agreement</span>
@@ -72,7 +72,7 @@ export default function TermsOfServiceView() {
 
       {/* Main Content */}
       <section className="pb-24 pt-4">
-        <div className="max-w-4xl mx-auto px-6 sm:px-8">
+        <div className="w-full mx-auto px-6 sm:px-8 lg:px-12 max-w-5xl">
           
           <div className="p-6 rounded-3xl bg-[#F8FAFC] border border-slate-200/80 mb-10 text-xs text-slate-600 leading-relaxed flex items-start gap-4">
             <div className="w-9 h-9 rounded-xl bg-blue-50 text-[#1646E5] flex items-center justify-center shrink-0 mt-0.5">

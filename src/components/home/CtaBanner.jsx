@@ -3,7 +3,7 @@
 export default function CtaBanner({ onOpenDemo }) {
   return (
     <section className="w-full py-12 sm:py-16 bg-white">
-      <div className="max-w-5xl mx-auto px-6 sm:px-8">
+      <div className="w-full mx-auto px-6 sm:px-8 lg:px-12">
         
         {/* Blue Gradient Banner Card with Wavy Lines */}
         <div className="relative rounded-3xl overflow-hidden bg-gradient-to-r from-[#1646E5] via-[#1A50EE] to-[#2563EB] px-8 py-14 sm:py-16 text-center text-white shadow-[0_20px_50px_rgba(22,70,229,0.3)]">

@@ -5,7 +5,7 @@ import Link from 'next/link';
 export default function Footer({ onOpenDemo }) {
   return (
     <footer className="w-full bg-white pt-16 pb-12 border-t border-slate-200">
-      <div className="max-w-7xl mx-auto px-6 sm:px-8 lg:px-12">
+      <div className="w-full mx-auto px-6 sm:px-8 lg:px-12">
         
         {/* 4 Columns Grid */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-8 sm:gap-10 items-start">

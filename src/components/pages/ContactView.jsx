@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { Icon } from '@iconify/react';
+import DemoModal from '@/components/home/DemoModal';
 
 export default function ContactView({ onOpenDemo }) {
   const [formData, setFormData] = useState({
@@ -16,6 +17,14 @@ export default function ContactView({ onOpenDemo }) {
 
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [demoOpen, setDemoOpen] = useState(false);
+  const [demoMode, setDemoMode] = useState('demo');
+
+  const handleOpenModal = (mode = 'demo') => {
+    setDemoMode(mode);
+    setDemoOpen(true);
+    onOpenDemo?.(mode);
+  };
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -27,11 +36,11 @@ export default function ContactView({ onOpenDemo }) {
   };
 
   return (
-    <div className="bg-white">
+    <div className="bg-white w-full">
       
       {/* Hero Header */}
       <section className="pt-20 pb-12 bg-gradient-to-b from-[#F4F7FC]/80 via-white to-white text-center">
-        <div className="max-w-4xl mx-auto px-6">
+        <div className="w-full mx-auto px-6 sm:px-8 lg:px-12">
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-50 border border-blue-200/60 text-[#1646E5] text-xs font-bold uppercase tracking-wider mb-5">
             <span className="w-2 h-2 rounded-full bg-[#FF5412]" />
             <span>Connect with Us</span>
@@ -44,12 +53,22 @@ export default function ContactView({ onOpenDemo }) {
           <p className="mt-4 text-sm sm:text-base text-slate-600 max-w-xl mx-auto">
             Our talent intelligence engineers and enterprise advisors are ready to demonstrate how HireVision AI fits into your hiring process.
           </p>
+
+          <div className="mt-6 flex justify-center">
+            <button
+              onClick={() => handleOpenModal('contact-hero')}
+              className="px-6 py-2.5 rounded-xl bg-[#1646E5] hover:bg-[#1238BE] text-white font-bold text-xs shadow-sm transition-all cursor-pointer flex items-center gap-2"
+            >
+              <Icon icon="solar:calendar-bold" className="w-4 h-4 text-[#FF5412]" />
+              <span>Book a Live Demo Instead</span>
+            </button>
+          </div>
         </div>
       </section>
 
       {/* Main Form & Info Section */}
       <section className="pb-24 pt-4">
-        <div className="max-w-7xl mx-auto px-6 sm:px-8 lg:px-12">
+        <div className="w-full mx-auto px-6 sm:px-8 lg:px-12">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 sm:gap-12 items-start">
             
             {/* Left 5 Cols: Direct Contact Details & Coordinates */}
@@ -257,6 +276,13 @@ export default function ContactView({ onOpenDemo }) {
           </div>
         </div>
       </section>
+
+      {/* Interactive Modal Popup */}
+      <DemoModal
+        isOpen={demoOpen}
+        mode={demoMode}
+        onClose={() => setDemoOpen(false)}
+      />
 
     </div>
   );

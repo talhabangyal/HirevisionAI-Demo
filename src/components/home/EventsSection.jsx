@@ -30,7 +30,7 @@ export default function EventsSection({ onOpenDemo }) {
 
   return (
     <section id="events" className="relative w-full py-16 sm:py-24 bg-white overflow-hidden">
-      <div className="max-w-7xl mx-auto px-6 sm:px-8 lg:px-12">
+      <div className="w-full mx-auto px-6 sm:px-8 lg:px-12">
         
         {/* Section Heading */}
         <div className="mb-12">

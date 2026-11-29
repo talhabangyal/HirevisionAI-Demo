@@ -37,7 +37,7 @@ export default function Navbar({ onOpenDemo }) {
 
   return (
     <header className="w-full bg-white/95 backdrop-blur-md sticky top-0 z-40 border-b border-slate-100">
-      <div className="max-w-7xl mx-auto px-6 sm:px-8 lg:px-12 h-20 flex items-center justify-between">
+      <div className="w-full mx-auto px-6 sm:px-8 lg:px-12 h-20 flex items-center justify-between">
         
         {/* Brand Logo matching NECTO style */}
         <Link 

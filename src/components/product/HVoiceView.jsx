@@ -1,9 +1,20 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
 import { Icon } from '@iconify/react';
+import DemoModal from '@/components/home/DemoModal';
 
 export default function HVoiceView({ onOpenDemo }) {
+  const [demoOpen, setDemoOpen] = useState(false);
+  const [demoMode, setDemoMode] = useState('h-voice');
+
+  const handleOpenModal = (mode = 'h-voice') => {
+    setDemoMode(mode);
+    setDemoOpen(true);
+    onOpenDemo?.(mode);
+  };
+
   const capabilities = [
     {
       icon: 'solar:chat-round-call-bold',
@@ -35,18 +46,18 @@ export default function HVoiceView({ onOpenDemo }) {
   ];
 
   return (
-    <div className="bg-white">
+    <div className="bg-white w-full">
       
       {/* Product Hero */}
       <section className="relative pt-20 pb-16 sm:pt-24 sm:pb-20 overflow-hidden bg-gradient-to-b from-[#F4F7FC]/80 via-white to-white">
-        <div className="max-w-7xl mx-auto px-6 sm:px-8 lg:px-12 text-center relative z-10">
+        <div className="w-full mx-auto px-6 sm:px-8 lg:px-12 text-center relative z-10">
           
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-50 border border-blue-200/60 text-[#1646E5] text-xs font-bold uppercase tracking-wider mb-6">
             <span className="w-2 h-2 rounded-full bg-[#FF5412] animate-pulse" />
             <span>Autonomous Conversational Screener</span>
           </div>
 
-          <h1 className="text-3xl sm:text-5xl lg:text-6xl font-black text-slate-900 tracking-tight max-w-4xl mx-auto leading-tight">
+          <h1 className="text-3xl sm:text-5xl lg:text-6xl font-black text-slate-900 tracking-tight mx-auto leading-tight">
             H-VOICE: Autonomous AI <span className="text-[#1646E5]">Voice Interviews</span> at Enterprise Scale.
           </h1>
 
@@ -56,7 +67,7 @@ export default function HVoiceView({ onOpenDemo }) {
 
           <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
             <button
-              onClick={() => onOpenDemo?.('h-voice-hero')}
+              onClick={() => handleOpenModal('h-voice-hero')}
               className="px-7 py-3.5 rounded-xl bg-[#1646E5] hover:bg-[#1238BE] text-white text-xs sm:text-sm font-bold shadow-md hover:shadow-lg transition-all active:scale-95 cursor-pointer flex items-center gap-2"
             >
               <Icon icon="solar:videocamera-record-bold" className="w-4 h-4 text-[#FF5412]" />
@@ -71,7 +82,7 @@ export default function HVoiceView({ onOpenDemo }) {
           </div>
 
           {/* Interactive Voice Session Simulation Mockup */}
-          <div className="mt-14 max-w-3xl mx-auto rounded-3xl bg-white border border-slate-200/80 shadow-[0_20px_50px_rgba(15,23,42,0.06)] p-6 sm:p-8 text-left">
+          <div className="mt-14 mx-auto rounded-3xl bg-white border border-slate-200/80 shadow-[0_20px_50px_rgba(15,23,42,0.06)] p-6 sm:p-8 text-left max-w-3xl">
             <div className="flex items-center justify-between pb-4 border-b border-slate-100">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-2xl bg-[#1646E5] text-white flex items-center justify-center font-bold text-sm shadow-xs">
@@ -136,7 +147,7 @@ export default function HVoiceView({ onOpenDemo }) {
 
       {/* Metrics Row */}
       <section className="py-12 bg-white border-y border-slate-100">
-        <div className="max-w-7xl mx-auto px-6 sm:px-8 lg:px-12">
+        <div className="w-full mx-auto px-6 sm:px-8 lg:px-12">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-6 sm:gap-8">
             {metrics.map((m, idx) => (
               <div key={idx} className="p-6 rounded-3xl bg-[#F8FAFC] border border-slate-200/70 text-center">
@@ -151,7 +162,7 @@ export default function HVoiceView({ onOpenDemo }) {
 
       {/* Deep Capabilities Grid */}
       <section className="py-20 sm:py-24 bg-white">
-        <div className="max-w-7xl mx-auto px-6 sm:px-8 lg:px-12">
+        <div className="w-full mx-auto px-6 sm:px-8 lg:px-12">
           <div className="text-center max-w-3xl mx-auto mb-16">
             <span className="text-xs font-bold text-[#FF5412] uppercase tracking-wider">
               CORE CAPABILITIES
@@ -177,7 +188,7 @@ export default function HVoiceView({ onOpenDemo }) {
 
       {/* Book a Demo Banner */}
       <section className="pb-24">
-        <div className="max-w-5xl mx-auto px-6 sm:px-8">
+        <div className="w-full mx-auto px-6 sm:px-8 lg:px-12">
           <div className="rounded-3xl bg-gradient-to-r from-[#1646E5] to-[#1238BE] p-8 sm:p-12 text-white text-center shadow-2xl relative overflow-hidden">
             <h2 className="text-2xl sm:text-4xl font-extrabold tracking-tight">
               Test H-Voice with your actual job descriptions
@@ -187,7 +198,7 @@ export default function HVoiceView({ onOpenDemo }) {
             </p>
             <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
               <button
-                onClick={() => onOpenDemo?.('h-voice-cta')}
+                onClick={() => handleOpenModal('h-voice-cta')}
                 className="px-7 py-3.5 rounded-xl bg-white text-[#1646E5] font-bold text-xs sm:text-sm shadow-md hover:bg-blue-50 transition-colors cursor-pointer"
               >
                 Book a Live H-Voice Demo
@@ -202,6 +213,13 @@ export default function HVoiceView({ onOpenDemo }) {
           </div>
         </div>
       </section>
+
+      {/* Interactive Modal Popup */}
+      <DemoModal
+        isOpen={demoOpen}
+        mode={demoMode}
+        onClose={() => setDemoOpen(false)}
+      />
 
     </div>
   );

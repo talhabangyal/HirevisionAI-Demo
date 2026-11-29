@@ -1,10 +1,20 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
 import { Icon } from '@iconify/react';
+import DemoModal from '@/components/home/DemoModal';
 
 export default function AboutView({ onOpenDemo }) {
+  const [demoOpen, setDemoOpen] = useState(false);
+  const [demoMode, setDemoMode] = useState('demo');
+
+  const handleOpenModal = (mode = 'demo') => {
+    setDemoMode(mode);
+    setDemoOpen(true);
+    onOpenDemo?.(mode);
+  };
+
   const stats = [
     { value: '6.2M+', label: 'Interviews Completed', sub: 'Autonomous voice & video sessions' },
     { value: '278', label: 'Enterprise Partners', sub: 'Fortune 500 & high-growth scaleups' },
@@ -51,17 +61,17 @@ export default function AboutView({ onOpenDemo }) {
   ];
 
   return (
-    <div className="bg-white">
+    <div className="bg-white w-full">
       
       {/* Hero Section */}
       <section className="relative pt-20 pb-16 sm:pt-24 sm:pb-20 overflow-hidden bg-gradient-to-b from-[#F4F7FC]/80 via-white to-white">
-        <div className="max-w-7xl mx-auto px-6 sm:px-8 lg:px-12 text-center relative z-10">
+        <div className="w-full mx-auto px-6 sm:px-8 lg:px-12 text-center relative z-10">
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-50 border border-blue-200/60 text-[#1646E5] text-xs font-bold uppercase tracking-wider mb-6">
             <span className="w-2 h-2 rounded-full bg-[#FF5412] animate-pulse" />
             <span>About HireVision AI</span>
           </div>
 
-          <h1 className="text-3xl sm:text-5xl lg:text-6xl font-extrabold text-slate-900 tracking-tight max-w-4xl mx-auto leading-tight">
+          <h1 className="text-3xl sm:text-5xl lg:text-6xl font-extrabold text-slate-900 tracking-tight mx-auto leading-tight">
             Building the autonomous future of <span className="text-[#1646E5]">fair, fast</span> enterprise talent hiring.
           </h1>
 
@@ -71,7 +81,7 @@ export default function AboutView({ onOpenDemo }) {
 
           <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
             <button
-              onClick={() => onOpenDemo?.('about-hero')}
+              onClick={() => handleOpenModal('about-hero')}
               className="px-6 py-3 rounded-xl bg-[#1646E5] hover:bg-[#1238BE] text-white text-xs sm:text-sm font-semibold shadow-md hover:shadow-lg transition-all active:scale-95 cursor-pointer"
             >
               Book an Enterprise Demo
@@ -88,7 +98,7 @@ export default function AboutView({ onOpenDemo }) {
 
       {/* Metrics Row */}
       <section className="py-12 bg-white border-y border-slate-100">
-        <div className="max-w-7xl mx-auto px-6 sm:px-8 lg:px-12">
+        <div className="w-full mx-auto px-6 sm:px-8 lg:px-12">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-6 sm:gap-8">
             {stats.map((s, idx) => (
               <div key={idx} className="p-6 rounded-3xl bg-[#F8FAFC] border border-slate-200/70 text-center">
@@ -103,7 +113,7 @@ export default function AboutView({ onOpenDemo }) {
 
       {/* Our Mission & Story */}
       <section className="py-20 sm:py-24 bg-white">
-        <div className="max-w-7xl mx-auto px-6 sm:px-8 lg:px-12">
+        <div className="w-full mx-auto px-6 sm:px-8 lg:px-12">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
             
             <div className="lg:col-span-6 space-y-6">
@@ -151,7 +161,7 @@ export default function AboutView({ onOpenDemo }) {
 
       {/* Core Values */}
       <section className="py-20 bg-[#F8FAFC] border-t border-slate-100">
-        <div className="max-w-7xl mx-auto px-6 sm:px-8 lg:px-12 text-center">
+        <div className="w-full mx-auto px-6 sm:px-8 lg:px-12 text-center">
           <span className="text-xs font-bold text-[#1646E5] uppercase tracking-wider">
             OUR GUIDING PRINCIPLES
           </span>
@@ -175,7 +185,7 @@ export default function AboutView({ onOpenDemo }) {
 
       {/* Bottom CTA Banner */}
       <section className="py-20 bg-white">
-        <div className="max-w-5xl mx-auto px-6 sm:px-8">
+        <div className="w-full mx-auto px-6 sm:px-8 lg:px-12">
           <div className="rounded-3xl bg-gradient-to-r from-[#1646E5] to-[#1238BE] p-8 sm:p-12 text-white text-center relative overflow-hidden shadow-2xl">
             <h2 className="text-2xl sm:text-4xl font-extrabold tracking-tight relative z-10">
               Ready to scale your interview pipeline?
@@ -185,7 +195,7 @@ export default function AboutView({ onOpenDemo }) {
             </p>
             <div className="mt-8 flex flex-wrap items-center justify-center gap-4 relative z-10">
               <button
-                onClick={() => onOpenDemo?.('about-bottom-cta')}
+                onClick={() => handleOpenModal('about-bottom-cta')}
                 className="px-6 py-3 rounded-xl bg-white text-[#1646E5] text-xs sm:text-sm font-bold shadow-md hover:bg-blue-50 transition-colors cursor-pointer"
               >
                 Book a Personalized Demo
@@ -200,6 +210,13 @@ export default function AboutView({ onOpenDemo }) {
           </div>
         </div>
       </section>
+
+      {/* Interactive Modal Popup */}
+      <DemoModal
+        isOpen={demoOpen}
+        mode={demoMode}
+        onClose={() => setDemoOpen(false)}
+      />
 
     </div>
   );
