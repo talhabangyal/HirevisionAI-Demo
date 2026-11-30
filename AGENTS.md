@@ -10,26 +10,36 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 # HireVision AI Agent Instructions & Project Log
 
-## 🚨 MANDATORY WORKFLOW RULES
+## 🚨 MANDATORY WORKFLOW RULES (STRICT & UNCONDITIONAL)
 
-### 1. Automatic Git Push on Code Changes
+### 1. Mandatory Automatic Git Push on EVERY Modification
 > [!IMPORTANT]
-> **Every time you add, modify, delete, or update any code or tracked files in this project, you MUST automatically commit the changes and push them to GitHub.**
+> **EVERY SINGLE TIME you add, modify, delete, refactor, or update ANY code, documentation, assets, or tracked files in this project, you MUST automatically commit and push the changes to GitHub before concluding your turn.**
 > - **Remote Repository**: `https://github.com/talhabangyal/HirevisionAI-Demo.git`
 > - **Branch**: `main`
-> - **Workflow**:
+> - **Zero Exceptions**: Never wait for the user to ask to push. Every turn that produces file modifications MUST end with a clean push.
+> - **Execution Protocol**:
 >   1. Stage changes: `git add .`
->   2. Create a clear descriptive commit message: `git commit -m "..."`
+>   2. Create a clear, descriptive commit message: `git commit -m "..."`
 >   3. Push immediately to remote: `git push origin main`
->   4. Verify the push succeeded before completing your response.
+>   4. Verify push success via `git status` / `git push origin main` exit code before completing the response.
 
-### 2. Local `md/` Folder for Task & Planning Tracking (DO NOT PUSH TO GITHUB)
+### 2. Local `md/` Folder for Task & Planning Tracking (STRICTLY LOCAL - NEVER PUSH)
 > [!IMPORTANT]
 > **Maintain a dedicated `md/` folder in the project root to document and track everything we should add, edit, or delete.**
-> - **Location**: `c:\Development\hrievision-demo\md\`
+> - **Location**: `c:\Development\hrievision-demo\md\` (e.g. `md/changelog-and-tasks.md`)
 > - **Purpose**: Track planned tasks, upcoming features, architectural decisions, and change logs.
 > - **Git Exclusion**: The `md/` folder and its `.md` files **MUST NOT** be pushed to GitHub. They are strictly excluded in `.gitignore` (`/md/`, `md/`).
-> - **Action Required**: Whenever working on adding, editing, or deleting project features, update the local markdown files in `md/` (e.g. `md/changelog-and-tasks.md`) to keep track of the roadmap.
+> - **Action Required**: Whenever working on adding, editing, or deleting project features, update the local markdown files in `md/` to keep track of the roadmap.
+
+### 3. No Chrome Browser Testing
+> [!IMPORTANT]
+> **DO NOT test, launch, or interact with Chrome browser or automated browser tools.** Verify all Next.js builds using `npm run build` in the CLI.
+
+### 4. Fluid Layouts & Color Consistency
+> [!IMPORTANT]
+> - **No Fixed Container Bottlenecks**: Do NOT use `max-w-4xl` or `max-w-7xl` wrapper constraints on content containers. Use fluid responsive wrappers (`w-full mx-auto px-6 sm:px-8 lg:px-12`).
+> - **Brand Palette**: Royal Blue (`#1646E5`), Orange AI accent (`#FF5412`), soft background (`#F4F7FC` / `#FFFFFF`), and slate darks (`#0F172A`).
 
 ---
 
@@ -64,13 +74,30 @@ Recreated the landing page based on the user-provided reference design, fully cu
 - **Footer** (`src/components/home/Footer.jsx`): 4-column directory with address and pill-shaped contact buttons (`+1 (415) 527-5800` & `info@hirevision.ai`).
 - **Interactive Walkthrough / Demo Modal** (`src/components/home/DemoModal.jsx`): Integrated booking dialog triggered from CTAs and product links.
 
-### 2. File Organization & Cleanup
-- Removed legacy unused components (`BottomCTA.jsx`, `FAQSection.jsx`, `FeatureSpotlights.jsx`, `GlobalReachSection.jsx`, `LogoTicker.jsx`, `ReportModal.jsx`, `TestimonialsSection.jsx`, `TopFeatures.jsx`).
-- Placed all active modular components in `src/components/home/`.
-- Created central barrel export at `src/components/home/index.js`.
-- Linked all components cleanly into `src/app/page.js`.
+### 2. Authentication & Security
+- Split-screen auth layout with client endorsement, avatar, and handcrafted architectural line-art illustration (`src/components/auth/`).
+- Login and forgot password forms with interactive feedback.
+- `images.unsplash.com` configured in `next.config.mjs` for optimized `<Image />` handling.
 
-### 3. GitHub Integration
-- Repository connected to `https://github.com/talhabangyal/HirevisionAI-Demo.git`.
-- Code synced and pushed to the `main` branch.
-- Project verified to build cleanly (`npm run build`) with zero errors.
+### 3. Company Portal Ecosystem
+- **Dashboard** (`/company/dashboard`): Evaluation tasks, pipeline donut chart, interview velocity trend line, and review tickets.
+- **Candidate Hub** (`/company/candidate`): Auto-generated candidate IDs (`cdt-(a-z0-9)-(6char)`), single candidate add, batch CSV import, disabled profile archive, retention auto-disable schedules, and mobile responsive table.
+- **Profile & Account Settings** (`/company/profile`): Dedicated separate navigation tabs for Personal Details and Company Details. Avatar upload on edit only; dynamic company logo upload (`/api/upload-company-logo`) replacing brand logo across the portal.
+- **Notifications Center** (`/company/notifications`): Unread filter tabs, batch mark as read, and icon-based notification cards.
+- **Subscription & Licensing Hub** (`/company/subscription`): Active enterprise contract overview, real-time consumption gauges (interviews, CV parsing, seats, ATS sync), 4 subscribed product modules (H-Voice, H-Screen, H-Shield, H-Route), payment method, certified past invoices with PDF receipts, and interview credit top-up pack dialog.
+- **Sidebar & Header**: Dynamic expand/collapse sidebar (`w-64` vs `w-20`) with smooth body width responsiveness, brand SVG logo, profile dropdown with direct links to Profile & Subscription, and notification dropdown.
+
+### 4. General, Product & Policy Pages
+- **Pages** (`/pages/about`, `/pages/faq`, `/pages/contact`): Comprehensive about story, searchable accordion FAQ, and interactive contact forms.
+- **Product Suites** (`/product/h-voice`, `/product/h-screen`, `/product/h-shield`, `/product/h-route`): Dedicated deep-dive pages with interactive preview mockups and embedded `DemoModal` dialog popups.
+- **Policies** (`/policies/privacy-policy`, `/policies/terms-of-service`, `/policies/security-compliance`): Enterprise compliance, GDPR/CCPA, NYC LL144, SOC 2, and ISO 27001 documentation.
+
+### 5. File Organization & Cleanup
+- Removed legacy unused components.
+- Modular component directories: `src/components/home/`, `src/components/company/`, `src/components/pages/`, `src/components/product/`, `src/components/policies/`.
+- Reusable `MarketingLayout` with unified navbar, footer, and demo booking popup.
+
+### 6. GitHub Integration
+- Repository: `https://github.com/talhabangyal/HirevisionAI-Demo.git`.
+- Code synced and pushed to `main` branch after every single modification.
+- Project verified to build cleanly (`npm run build`) with zero errors across all 24 routes.
