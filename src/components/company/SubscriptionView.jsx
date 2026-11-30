@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { Icon } from '@iconify/react';
 
@@ -15,6 +15,46 @@ export default function SubscriptionView() {
   ]);
   const [selectedPack, setSelectedPack] = useState('pack-5k');
   const [toastMessage, setToastMessage] = useState(null);
+
+  // Dynamic Talent Team Admin Seats (synced with /company/user page)
+  const [activeTeamSeats, setActiveTeamSeats] = useState(14);
+
+  useEffect(() => {
+    // Read initial team seat count from localStorage
+    try {
+      const storedCount = localStorage.getItem('hv_team_active_seats');
+      if (storedCount !== null) {
+        const parsed = parseInt(storedCount, 10);
+        if (!isNaN(parsed)) setActiveTeamSeats(parsed);
+      } else {
+        const storedUsers = localStorage.getItem('hv_team_users');
+        if (storedUsers) {
+          const parsedList = JSON.parse(storedUsers);
+          if (Array.isArray(parsedList)) {
+            const count = parsedList.filter((e) => e.status === 'active').length;
+            setActiveTeamSeats(count);
+          }
+        }
+      }
+    } catch (e) {}
+
+    const handleTeamUpdate = (e) => {
+      if (e?.detail?.activeCount !== undefined) {
+        setActiveTeamSeats(e.detail.activeCount);
+      } else {
+        try {
+          const storedCount = localStorage.getItem('hv_team_active_seats');
+          if (storedCount !== null) {
+            const parsed = parseInt(storedCount, 10);
+            if (!isNaN(parsed)) setActiveTeamSeats(parsed);
+          }
+        } catch (err) {}
+      }
+    };
+
+    window.addEventListener('hv_team_updated', handleTeamUpdate);
+    return () => window.removeEventListener('hv_team_updated', handleTeamUpdate);
+  }, []);
 
   // Active Subscription State
   const subscription = {
@@ -63,13 +103,15 @@ export default function SubscriptionView() {
     },
     {
       title: 'Talent Team Admin Seats',
-      used: 14,
+      used: activeTeamSeats,
       total: 25,
       unit: 'active seats',
-      percent: 56,
-      renewalText: '11 seats available for assignment',
+      percent: Math.round((activeTeamSeats / 25) * 100),
+      renewalText: `${Math.max(0, 25 - activeTeamSeats)} seats available`,
       icon: 'solar:users-group-rounded-bold',
       color: 'bg-purple-600',
+      actionLink: '/company/user',
+      actionText: 'Manage Team',
     },
     {
       title: 'ATS Webhook Sync Routing',
@@ -535,7 +577,15 @@ export default function SubscriptionView() {
                     </div>
                   )}
 
-                  <p className="text-[11px] text-slate-400 font-medium">{q.renewalText}</p>
+                  <div className="flex items-center justify-between text-[11px] text-slate-400 font-medium">
+                    <span>{q.renewalText}</span>
+                    {q.actionLink && (
+                      <Link href={q.actionLink} className="text-[#1646E5] font-bold hover:underline flex items-center gap-0.5">
+                        <span>{q.actionText}</span>
+                        <Icon icon="solar:arrow-right-linear" className="w-3 h-3" />
+                      </Link>
+                    )}
+                  </div>
                 </div>
               ))}
             </div>

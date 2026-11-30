@@ -8,4 +8,8 @@ export { default as CandidateCsvModal } from './CandidateCsvModal';
 export { default as ProfileView } from './ProfileView';
 export { default as NotificationsView } from './NotificationsView';
 export { default as SubscriptionView } from './SubscriptionView';
+export { default as UserView } from './UserView';
+export { default as UserModal } from './UserModal';
+export { default as UserCsvModal } from './UserCsvModal';
 export * from './candidateUtils';
+export * from './userUtils';

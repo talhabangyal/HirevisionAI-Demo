@@ -27,6 +27,12 @@ export default function CompanySidebar({
       match: pathname === '/company/candidate',
     },
     {
+      label: 'Reviewers & Users',
+      href: '/company/user',
+      icon: 'solar:user-hand-up-bold',
+      match: pathname === '/company/user',
+    },
+    {
       label: 'AI Interviews',
       href: '#',
       icon: 'solar:videocamera-record-bold',
