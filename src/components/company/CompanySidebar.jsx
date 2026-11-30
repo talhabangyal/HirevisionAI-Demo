@@ -45,10 +45,16 @@ export default function CompanySidebar({
       match: false,
     },
     {
+      label: 'Subscription',
+      href: '/company/subscription',
+      icon: 'solar:card-recive-bold',
+      match: pathname === '/company/subscription',
+    },
+    {
       label: 'Settings',
-      href: '#',
+      href: '/company/profile',
       icon: 'solar:settings-bold',
-      match: false,
+      match: pathname === '/company/profile',
     },
   ];
 

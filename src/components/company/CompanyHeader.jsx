@@ -302,8 +302,8 @@ export default function CompanyHeader({ onToggleMobileSidebar, searchPlaceholder
                 </div>
               </div>
 
-              {/* Profile Page Link Only (as requested) */}
-              <div className="p-2">
+              {/* Profile & Account Links */}
+              <div className="p-2 space-y-1">
                 <Link
                   href="/company/profile"
                   onClick={() => setProfileOpen(false)}
@@ -311,6 +311,14 @@ export default function CompanyHeader({ onToggleMobileSidebar, searchPlaceholder
                 >
                   <Icon icon="solar:user-circle-bold" className="w-4 h-4 text-slate-400 group-hover:text-[#1646E5] transition-colors" />
                   <span>My Profile & Account</span>
+                </Link>
+                <Link
+                  href="/company/subscription"
+                  onClick={() => setProfileOpen(false)}
+                  className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-bold text-slate-800 hover:text-[#1646E5] hover:bg-blue-50/70 transition-colors cursor-pointer group"
+                >
+                  <Icon icon="solar:card-recive-bold" className="w-4 h-4 text-slate-400 group-hover:text-[#1646E5] transition-colors" />
+                  <span>Subscription & Invoices</span>
                 </Link>
               </div>
 

@@ -7,4 +7,5 @@ export { default as CandidateModal } from './CandidateModal';
 export { default as CandidateCsvModal } from './CandidateCsvModal';
 export { default as ProfileView } from './ProfileView';
 export { default as NotificationsView } from './NotificationsView';
+export { default as SubscriptionView } from './SubscriptionView';
 export * from './candidateUtils';
