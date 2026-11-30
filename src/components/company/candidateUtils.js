@@ -103,3 +103,49 @@ export const INITIAL_CANDIDATES = [
     status: 'archived', // archived / disabled profile
   },
 ];
+
+// LocalStorage helpers to keep Candidate and Interview pages synchronized
+export function getStoredCandidates() {
+  if (typeof window === 'undefined') return INITIAL_CANDIDATES;
+  try {
+    const raw = localStorage.getItem('hv_candidates');
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    }
+  } catch (e) {
+    // fallback
+  }
+  return INITIAL_CANDIDATES;
+}
+
+export function saveStoredCandidates(candidates) {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem('hv_candidates', JSON.stringify(candidates));
+    window.dispatchEvent(new CustomEvent('hv_candidates_updated', { detail: { candidates } }));
+  } catch (e) {
+    // fallback
+  }
+}
+
+// Mark candidates for auto-disable after test completion
+export function updateCandidatesAutoDisableAfterTest(candidateIds = []) {
+  if (typeof window === 'undefined' || !candidateIds.length) return;
+  try {
+    const current = getStoredCandidates();
+    const updated = current.map((c) => {
+      if (candidateIds.includes(c.id)) {
+        return {
+          ...c,
+          autoDisablePeriod: 'Immediately After Test',
+          autoDisableAfterTest: true,
+        };
+      }
+      return c;
+    });
+    saveStoredCandidates(updated);
+  } catch (e) {
+    // fallback
+  }
+}

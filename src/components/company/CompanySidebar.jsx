@@ -34,9 +34,9 @@ export default function CompanySidebar({
     },
     {
       label: 'AI Interviews',
-      href: '#',
+      href: '/company/interview',
       icon: 'solar:videocamera-record-bold',
-      match: false,
+      match: pathname === '/company/interview' || pathname === '/company/interviews',
     },
     {
       label: 'Assessments',

@@ -413,10 +413,13 @@ export default function DashboardView() {
             </div>
 
             <div className="pt-2 text-center">
-              <button className="text-xs font-semibold text-[#1646E5] hover:underline cursor-pointer inline-flex items-center gap-1">
+              <Link
+                href="/company/interview"
+                className="text-xs font-semibold text-[#1646E5] hover:underline cursor-pointer inline-flex items-center gap-1"
+              >
                 <span>See All Sessions</span>
                 <Icon icon="solar:alt-arrow-right-linear" className="w-3.5 h-3.5" />
-              </button>
+              </Link>
             </div>
           </div>
 

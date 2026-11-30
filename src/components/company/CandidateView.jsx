@@ -1,11 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Image from 'next/image';
 import { Icon } from '@iconify/react';
 import CandidateModal from './CandidateModal';
 import CandidateCsvModal from './CandidateCsvModal';
-import { INITIAL_CANDIDATES } from './candidateUtils';
+import { INITIAL_CANDIDATES, getStoredCandidates, saveStoredCandidates } from './candidateUtils';
 
 export default function CandidateView() {
   const [candidates, setCandidates] = useState(INITIAL_CANDIDATES);
@@ -13,6 +13,18 @@ export default function CandidateView() {
   const [activeTab, setActiveTab] = useState('active'); // 'active' | 'archived'
   const [searchQuery, setSearchQuery] = useState('');
   const [positionFilter, setPositionFilter] = useState('All');
+
+  useEffect(() => {
+    setCandidates(getStoredCandidates());
+
+    const handleUpdate = (e) => {
+      if (e?.detail?.candidates) {
+        setCandidates(e.detail.candidates);
+      }
+    };
+    window.addEventListener('hv_candidates_updated', handleUpdate);
+    return () => window.removeEventListener('hv_candidates_updated', handleUpdate);
+  }, []);
 
   // Modals state
   const [isSingleModalOpen, setIsSingleModalOpen] = useState(false);
@@ -62,7 +74,9 @@ export default function CandidateView() {
   // Delete single candidate
   const handleDeleteCandidate = (id) => {
     if (confirm('Are you sure you want to delete this candidate profile?')) {
-      setCandidates((prev) => prev.filter((c) => c.id !== id));
+      const next = candidates.filter((c) => c.id !== id);
+      setCandidates(next);
+      saveStoredCandidates(next);
       setSelectedIds((prev) => prev.filter((item) => item !== id));
     }
   };
@@ -71,37 +85,42 @@ export default function CandidateView() {
   const handleDeleteSelected = () => {
     if (selectedIds.length === 0) return;
     if (confirm(`Are you sure you want to delete all (${selectedIds.length}) selected candidate profiles?`)) {
-      setCandidates((prev) => prev.filter((c) => !selectedIds.includes(c.id)));
+      const next = candidates.filter((c) => !selectedIds.includes(c.id));
+      setCandidates(next);
+      saveStoredCandidates(next);
       setSelectedIds([]);
     }
   };
 
   // Toggle archive/active status
   const handleToggleArchive = (id) => {
-    setCandidates((prev) =>
-      prev.map((c) =>
-        c.id === id
-          ? { ...c, status: c.status === 'active' ? 'archived' : 'active' }
-          : c
-      )
+    const next = candidates.map((c) =>
+      c.id === id
+        ? { ...c, status: c.status === 'active' ? 'archived' : 'active' }
+        : c
     );
+    setCandidates(next);
+    saveStoredCandidates(next);
   };
 
   // Save new or updated candidate
   const handleSaveCandidate = (candidateData) => {
+    let next;
     if (editingCandidate) {
-      setCandidates((prev) =>
-        prev.map((c) => (c.id === editingCandidate.id ? candidateData : c))
-      );
+      next = candidates.map((c) => (c.id === editingCandidate.id ? candidateData : c));
       setEditingCandidate(null);
     } else {
-      setCandidates((prev) => [candidateData, ...prev]);
+      next = [candidateData, ...candidates];
     }
+    setCandidates(next);
+    saveStoredCandidates(next);
   };
 
   // Batch CSV import
   const handleBatchImport = (newCandidates) => {
-    setCandidates((prev) => [...newCandidates, ...prev]);
+    const next = [...newCandidates, ...candidates];
+    setCandidates(next);
+    saveStoredCandidates(next);
   };
 
   const openEditModal = (candidate) => {
