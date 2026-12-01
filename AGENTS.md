@@ -93,7 +93,8 @@ Recreated the landing page based on the user-provided reference design, fully cu
 - **Policies** (`/policies/privacy-policy`, `/policies/terms-of-service`, `/policies/security-compliance`): Enterprise compliance, GDPR/CCPA, NYC LL144, SOC 2, and ISO 27001 documentation.
 
 ### 5. Database, Auth, Candidate Interview Room & Desktop Lockdown App
-- **PostgreSQL & Prisma ORM** (`prisma/schema.prisma`, `database.sql`, `src/components/db/`):
+- **PostgreSQL & Prisma 7 ORM** (`prisma/schema.prisma`, `prisma.config.mjs`, `database.sql`, `src/components/db/`):
+  - Configured for Prisma 7 using `prisma.config.mjs` (datasource `DATABASE_URL`) and `@prisma/adapter-pg` + `pg` driver adapter in `src/components/db/prisma.js`.
   - Multi-tenant production schema supporting 4 roles: `ADMIN`, `COMPANY`, `REVIEWER`, and `CANDIDATE`.
   - Explicit company linkage: `CandidateProfile.companyId` and `ReviewerProfile.companyId` bind every candidate and reviewer to their `Company`.
   - Password encryption with `bcryptjs` and stateless session authentication via `jsonwebtoken` (HTTP-only cookies + Bearer support) configured in `.env` / `.env.example`.

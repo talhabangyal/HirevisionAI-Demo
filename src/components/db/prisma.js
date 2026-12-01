@@ -1,11 +1,12 @@
 import fs from 'fs';
 import path from 'path';
 import { PrismaClient } from '@prisma/client';
+import { PrismaPg } from '@prisma/adapter-pg';
+import pg from 'pg';
 
 const globalForPrisma = globalThis;
 
 function resolveDatabaseUrl() {
-  // In development, check .env dynamically so updating DATABASE_URL works even before a manual server restart
   if (process.env.NODE_ENV !== 'production') {
     try {
       const envPath = path.join(process.cwd(), '.env');
@@ -33,13 +34,20 @@ function getPrismaClient() {
   if (globalForPrisma.prisma && globalForPrisma.prismaUrl !== currentUrl) {
     globalForPrisma.prisma.$disconnect().catch(() => {});
   }
+  if (globalForPrisma.pgPool && globalForPrisma.prismaUrl !== currentUrl) {
+    globalForPrisma.pgPool.end().catch(() => {});
+  }
+
+  const pool = new pg.Pool({ connectionString: currentUrl });
+  const adapter = new PrismaPg(pool);
 
   const client = new PrismaClient({
-    ...(currentUrl ? { datasources: { db: { url: currentUrl } } } : {}),
+    adapter,
     log: process.env.NODE_ENV === 'development' ? ['error', 'warn'] : ['error'],
   });
 
   if (process.env.NODE_ENV !== 'production') {
+    globalForPrisma.pgPool = pool;
     globalForPrisma.prisma = client;
     globalForPrisma.prismaUrl = currentUrl;
   }
