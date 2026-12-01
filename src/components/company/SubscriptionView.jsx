@@ -13,6 +13,8 @@ export default function SubscriptionView() {
   const [subscription, setSubscription] = useState(null);
   const [company, setCompany] = useState(null);
   const [activeSeats, setActiveSeats] = useState(0);
+  const [activeCandidates, setActiveCandidates] = useState(0);
+  const [candidateFairUsageLimit, setCandidateFairUsageLimit] = useState(1000);
   const [invoices, setInvoices] = useState([]);
   const [showAddCreditsModal, setShowAddCreditsModal] = useState(false);
   const [selectedPack, setSelectedPack] = useState('pack-5k');
@@ -40,6 +42,8 @@ export default function SubscriptionView() {
       setSubscription(res.data?.subscription || null);
       setCompany(res.data?.company || null);
       setActiveSeats(res.data?.activeSeats || 0);
+      setActiveCandidates(res.data?.activeCandidates || 0);
+      setCandidateFairUsageLimit(res.data?.candidateFairUsageLimit || 1000);
       setInvoices(res.data?.invoices || []);
     }
     setLoading(false);
@@ -76,6 +80,10 @@ export default function SubscriptionView() {
   const maxSeats = subscription?.maxSeats || 0;
   const seatPct = maxSeats > 0 ? Math.round((activeSeats / maxSeats) * 100) : 0;
   const interviewPct = maxInterviews > 0 ? Math.round((usedInterviews / maxInterviews) * 100) : 0;
+  const candidatePct =
+    candidateFairUsageLimit > 0
+      ? Math.round((activeCandidates / candidateFairUsageLimit) * 100)
+      : 0;
 
   return (
     <div className="w-full mx-auto px-4 sm:px-8 py-8 space-y-8">
@@ -198,7 +206,7 @@ export default function SubscriptionView() {
 
           {activeTab === 'overview' && (
             <div className="space-y-6">
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-5">
                 <div className="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-xs space-y-3">
                   <div className="flex items-center justify-between text-xs">
                     <span className="font-bold text-slate-600">AI Interviews Used</span>
@@ -215,6 +223,33 @@ export default function SubscriptionView() {
                       className="h-full bg-[#1646E5]"
                       style={{ width: `${Math.min(100, interviewPct)}%` }}
                     />
+                  </div>
+                </div>
+
+                <div className="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-xs space-y-3">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-bold text-slate-600">Candidate Pool Quota</span>
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                      Unlimited
+                    </span>
+                  </div>
+                  <p className="text-2xl font-black text-slate-900">
+                    {activeCandidates.toLocaleString()}{' '}
+                    <span className="text-xs font-medium text-slate-400">/ Unlimited</span>
+                  </p>
+                  <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                    <div
+                      className="h-full bg-emerald-500"
+                      style={{ width: `${Math.min(100, candidatePct)}%` }}
+                    />
+                  </div>
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="text-slate-400">
+                      Fair Usage Policy: {candidateFairUsageLimit.toLocaleString()} active
+                    </span>
+                    <Link href="/company/candidate" className="font-bold text-[#1646E5] hover:underline">
+                      Candidates →
+                    </Link>
                   </div>
                 </div>
 

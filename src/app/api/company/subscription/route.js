@@ -13,11 +13,17 @@ export async function GET(request) {
   }
 
   if (!session.companyId) {
-    return NextResponse.json({ subscription: null, activeSeats: 0, invoices: [] });
+    return NextResponse.json({
+      subscription: null,
+      activeSeats: 0,
+      activeCandidates: 0,
+      candidateFairUsageLimit: 1000,
+      invoices: [],
+    });
   }
 
   try {
-    const [subscription, activeSeats, totalInterviews, company] = await Promise.all([
+    const [subscription, activeSeats, activeCandidates, totalInterviews, company] = await Promise.all([
       prisma.subscription.findUnique({
         where: { companyId: session.companyId },
         include: {
@@ -26,6 +32,9 @@ export async function GET(request) {
         },
       }),
       prisma.reviewerProfile.count({
+        where: { companyId: session.companyId, status: 'ACTIVE' },
+      }),
+      prisma.candidateProfile.count({
         where: { companyId: session.companyId, status: 'ACTIVE' },
       }),
       prisma.interview.count({
@@ -39,6 +48,8 @@ export async function GET(request) {
     return NextResponse.json({
       subscription,
       activeSeats,
+      activeCandidates,
+      candidateFairUsageLimit: 1000,
       totalInterviews,
       company,
       invoices: subscription?.invoices || [],

@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { prisma, requireRole, hashPassword, encryptCredential, sendEmail } from '@/components/db';
 import { generateCandidateId } from '@/components/company/candidateUtils';
 
+const CANDIDATE_FAIR_USAGE_LIMIT = 1000;
+
 function formatCandidateRecord(record) {
   return {
     id: record.id,
@@ -42,8 +44,16 @@ export async function GET(request) {
       orderBy: { createdAt: 'desc' },
     });
 
+    const formatted = records.map(formatCandidateRecord);
+    const activeCount = records.filter((r) => r.status === 'ACTIVE').length;
+
     return NextResponse.json({
-      candidates: records.map(formatCandidateRecord),
+      candidates: formatted,
+      candidateQuota: {
+        used: activeCount,
+        fairUsageLimit: CANDIDATE_FAIR_USAGE_LIMIT,
+        displayLimit: 'Unlimited',
+      },
     });
   } catch (err) {
     console.error('GET /api/company/candidates error:', err);
@@ -63,12 +73,22 @@ export async function POST(request) {
   }
 
   try {
+    let activeCandidatesCount = await prisma.candidateProfile.count({
+      where: { companyId: session.companyId, status: 'ACTIVE' },
+    });
+
     const body = await request.json();
     const items = Array.isArray(body.candidates) ? body.candidates : [body];
     const created = [];
     const errors = [];
 
     for (const item of items) {
+      if (activeCandidatesCount >= CANDIDATE_FAIR_USAGE_LIMIT) {
+        errors.push(
+          `Fair Usage Policy limit (${CANDIDATE_FAIR_USAGE_LIMIT.toLocaleString()} active candidates) reached. Archive completed candidates to add more.`
+        );
+        break;
+      }
       const {
         firstName,
         lastName,
@@ -145,6 +165,7 @@ export async function POST(request) {
       });
 
       created.push(formatCandidateRecord(record));
+      activeCandidatesCount += 1;
     }
 
     if (created.length === 0 && errors.length > 0) {

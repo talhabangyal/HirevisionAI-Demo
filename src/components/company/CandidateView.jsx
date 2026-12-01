@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import Link from 'next/link';
 import Image from 'next/image';
 import { Icon } from '@iconify/react';
 import CandidateModal from './CandidateModal';
@@ -11,6 +12,7 @@ import { CompanyTableSkeleton } from '@/components/common/Skeletons';
 
 export default function CandidateView() {
   const [candidates, setCandidates] = useState([]);
+  const [fairUsageLimit, setFairUsageLimit] = useState(1000);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [selectedIds, setSelectedIds] = useState([]);
@@ -32,6 +34,9 @@ export default function CandidateView() {
       setCandidates([]);
     } else {
       setCandidates(res.data?.candidates || []);
+      if (typeof res.data?.candidateQuota?.fairUsageLimit === 'number') {
+        setFairUsageLimit(res.data.candidateQuota.fairUsageLimit);
+      }
     }
     setLoading(false);
   }, []);
@@ -178,9 +183,24 @@ export default function CandidateView() {
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <p className="text-xs sm:text-[13px] font-medium text-slate-500">
-            Company-Linked Candidate Pool (PostgreSQL)
-          </p>
+          <div className="flex flex-wrap items-center gap-2 mb-1.5">
+            <span className="text-xs sm:text-[13px] font-medium text-slate-500">
+              Company-Linked Candidate Pool (PostgreSQL)
+            </span>
+            <Link
+              href="/company/subscription"
+              title={`Fair Usage Policy: up to ${fairUsageLimit.toLocaleString()} active candidates`}
+              className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-emerald-50 hover:bg-emerald-100/80 text-emerald-700 text-[11px] font-bold transition-colors border border-emerald-200"
+            >
+              <Icon icon="solar:infinity-bold" className="w-3.5 h-3.5 text-emerald-600" />
+              <span>
+                Candidate Quota: {activeCount.toLocaleString()} / Unlimited
+              </span>
+              <span className="text-[10px] font-semibold text-emerald-600/80 hidden sm:inline">
+                (Fair Usage: {fairUsageLimit.toLocaleString()})
+              </span>
+            </Link>
+          </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight mt-0.5">
             Candidates Directory
           </h1>
