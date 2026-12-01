@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { Icon } from '@iconify/react';
+import DeleteConfirmModal from './DeleteConfirmModal';
 import { apiFetch } from '@/components/common/apiFetch';
 import { CompanyNotificationsSkeleton } from '@/components/common/Skeletons';
 
@@ -11,6 +12,8 @@ export default function NotificationsView() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [filter, setFilter] = useState('ALL');
+  const [isClearModalOpen, setIsClearModalOpen] = useState(false);
+  const [clearing, setClearing] = useState(false);
 
   const loadNotifications = useCallback(async () => {
     setLoading(true);
@@ -42,12 +45,21 @@ export default function NotificationsView() {
     }
   };
 
-  const handleClearAll = async () => {
-    if (!confirm('Clear all notifications?')) return;
-    const res = await apiFetch('/api/company/notifications', { method: 'DELETE' });
-    if (res.ok) {
-      setNotifications([]);
-      window.dispatchEvent(new Event('hv_company_updated'));
+  const handleClearAll = () => {
+    setIsClearModalOpen(true);
+  };
+
+  const handleConfirmClearAll = async () => {
+    setClearing(true);
+    try {
+      const res = await apiFetch('/api/company/notifications', { method: 'DELETE' });
+      if (res.ok) {
+        setNotifications([]);
+        window.dispatchEvent(new Event('hv_company_updated'));
+      }
+      setIsClearModalOpen(false);
+    } finally {
+      setClearing(false);
     }
   };
 
@@ -153,6 +165,16 @@ export default function NotificationsView() {
           ))
         )}
       </div>
+
+      <DeleteConfirmModal
+        isOpen={isClearModalOpen}
+        title="Clear All Notifications?"
+        description="Are you sure you want to permanently clear all notifications from your company inbox? This action cannot be undone."
+        confirmLabel="Clear All"
+        loading={clearing}
+        onCancel={() => setIsClearModalOpen(false)}
+        onConfirm={handleConfirmClearAll}
+      />
     </div>
   );
 }

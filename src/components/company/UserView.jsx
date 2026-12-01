@@ -6,6 +6,7 @@ import Image from 'next/image';
 import { Icon } from '@iconify/react';
 import UserModal from './UserModal';
 import UserCsvModal from './UserCsvModal';
+import DeleteConfirmModal from './DeleteConfirmModal';
 import { EMPLOYEE_ROLES } from './userUtils';
 import { apiFetch } from '@/components/common/apiFetch';
 import { CompanyTableSkeleton } from '@/components/common/Skeletons';
@@ -23,6 +24,8 @@ export default function UserView() {
   const [isSingleModalOpen, setIsSingleModalOpen] = useState(false);
   const [isCsvModalOpen, setIsCsvModalOpen] = useState(false);
   const [editingEmployee, setEditingEmployee] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
 
   const loadEmployees = useCallback(async () => {
     setLoading(true);
@@ -79,30 +82,46 @@ export default function UserView() {
     );
   };
 
-  const handleDeleteEmployee = async (id) => {
-    if (!confirm('Delete this reviewer employee and free 1 Talent Team Admin seat?')) return;
-    const res = await apiFetch(`/api/company/users/${id}`, { method: 'DELETE' });
-    if (res.ok) {
-      setEmployees((prev) => prev.filter((e) => e.id !== id));
-      setSelectedIds((prev) => prev.filter((item) => item !== id));
-    } else {
-      setError(res.error || 'Failed to delete reviewer.');
-    }
+  const handleDeleteEmployee = (id) => {
+    const emp = employees.find((e) => e.id === id);
+    const label = emp ? `${emp.firstName} ${emp.lastName}`.trim() : 'this reviewer';
+    setDeleteTarget({ type: 'single', id, label });
   };
 
-  const handleDeleteSelected = async () => {
+  const handleDeleteSelected = () => {
     if (selectedIds.length === 0) return;
-    if (!confirm(`Delete all (${selectedIds.length}) selected reviewers?`)) return;
-    const res = await apiFetch('/api/company/users', {
-      method: 'DELETE',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ids: selectedIds }),
-    });
-    if (res.ok) {
-      setEmployees((prev) => prev.filter((e) => !selectedIds.includes(e.id)));
-      setSelectedIds([]);
-    } else {
-      setError(res.error || 'Failed to delete selected reviewers.');
+    setDeleteTarget({ type: 'bulk', count: selectedIds.length });
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    setError('');
+    try {
+      if (deleteTarget.type === 'single') {
+        const res = await apiFetch(`/api/company/users/${deleteTarget.id}`, { method: 'DELETE' });
+        if (res.ok) {
+          setEmployees((prev) => prev.filter((e) => e.id !== deleteTarget.id));
+          setSelectedIds((prev) => prev.filter((item) => item !== deleteTarget.id));
+        } else {
+          setError(res.error || 'Failed to delete reviewer.');
+        }
+      } else {
+        const res = await apiFetch('/api/company/users', {
+          method: 'DELETE',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ids: selectedIds }),
+        });
+        if (res.ok) {
+          setEmployees((prev) => prev.filter((e) => !selectedIds.includes(e.id)));
+          setSelectedIds([]);
+        } else {
+          setError(res.error || 'Failed to delete selected reviewers.');
+        }
+      }
+      setDeleteTarget(null);
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -522,6 +541,24 @@ export default function UserView() {
         maxSeats={maxSeats}
         onClose={() => setIsCsvModalOpen(false)}
         onImport={handleBatchImport}
+      />
+
+      <DeleteConfirmModal
+        isOpen={Boolean(deleteTarget)}
+        title={
+          deleteTarget?.type === 'bulk'
+            ? `Delete ${deleteTarget.count} Selected Reviewer(s)?`
+            : 'Delete Reviewer Account?'
+        }
+        description={
+          deleteTarget?.type === 'bulk'
+            ? `Are you sure you want to permanently delete all ${deleteTarget.count} selected reviewers and free their Talent Team Admin seats?`
+            : `Are you sure you want to permanently delete ${deleteTarget?.label || 'this reviewer'} and free 1 Talent Team Admin seat?`
+        }
+        confirmLabel="Delete"
+        loading={deleting}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={handleConfirmDelete}
       />
     </div>
   );

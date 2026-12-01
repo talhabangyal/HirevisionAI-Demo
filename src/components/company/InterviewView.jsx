@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from 'react';
 import Image from 'next/image';
 import { Icon } from '@iconify/react';
 import InterviewModal from './InterviewModal';
+import DeleteConfirmModal from './DeleteConfirmModal';
 import { INTERVIEW_POSITIONS, INTERVIEW_COMPLEXITIES } from './interviewUtils';
 import { apiFetch } from '@/components/common/apiFetch';
 import { CompanyTableSkeleton } from '@/components/common/Skeletons';
@@ -21,6 +22,8 @@ export default function InterviewView() {
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [editingInterview, setEditingInterview] = useState(null);
   const [activeSessionDetail, setActiveSessionDetail] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
   const [toastMessage, setToastMessage] = useState(null);
 
   const showToast = (msg) => {
@@ -109,32 +112,51 @@ export default function InterviewView() {
     setIsCreateModalOpen(false);
   };
 
-  const handleDeleteSingle = async (id) => {
-    if (!confirm('Delete this interview session permanently?')) return;
-    const res = await apiFetch(`/api/company/interviews/${id}`, { method: 'DELETE' });
-    if (res.ok) {
-      setInterviews((prev) => prev.filter((i) => i.id !== id));
-      setSelectedIds((prev) => prev.filter((x) => x !== id));
-      showToast('Interview deleted.');
-    } else {
-      setError(res.error || 'Failed to delete interview.');
-    }
+  const handleDeleteSingle = (id) => {
+    const item = interviews.find((i) => i.id === id);
+    setDeleteTarget({
+      type: 'single',
+      id,
+      label: item ? `${item.name} (${item.interviewCode})` : 'this interview session',
+    });
   };
 
-  const handleDeleteSelected = async () => {
+  const handleDeleteSelected = () => {
     if (selectedIds.length === 0) return;
-    if (!confirm(`Delete all (${selectedIds.length}) selected interviews?`)) return;
-    const res = await apiFetch('/api/company/interviews', {
-      method: 'DELETE',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ids: selectedIds }),
-    });
-    if (res.ok) {
-      setInterviews((prev) => prev.filter((i) => !selectedIds.includes(i.id)));
-      setSelectedIds([]);
-      showToast('Selected interviews deleted.');
-    } else {
-      setError(res.error || 'Failed to delete selected interviews.');
+    setDeleteTarget({ type: 'bulk', count: selectedIds.length });
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    setError('');
+    try {
+      if (deleteTarget.type === 'single') {
+        const res = await apiFetch(`/api/company/interviews/${deleteTarget.id}`, { method: 'DELETE' });
+        if (res.ok) {
+          setInterviews((prev) => prev.filter((i) => i.id !== deleteTarget.id));
+          setSelectedIds((prev) => prev.filter((x) => x !== deleteTarget.id));
+          showToast('Interview deleted.');
+        } else {
+          setError(res.error || 'Failed to delete interview.');
+        }
+      } else {
+        const res = await apiFetch('/api/company/interviews', {
+          method: 'DELETE',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ids: selectedIds }),
+        });
+        if (res.ok) {
+          setInterviews((prev) => prev.filter((i) => !selectedIds.includes(i.id)));
+          setSelectedIds([]);
+          showToast('Selected interviews deleted.');
+        } else {
+          setError(res.error || 'Failed to delete selected interviews.');
+        }
+      }
+      setDeleteTarget(null);
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -493,6 +515,23 @@ export default function InterviewView() {
           </div>
         </div>
       )}
+      <DeleteConfirmModal
+        isOpen={Boolean(deleteTarget)}
+        title={
+          deleteTarget?.type === 'bulk'
+            ? `Delete ${deleteTarget.count} Selected Interview(s)?`
+            : 'Delete Interview Session?'
+        }
+        description={
+          deleteTarget?.type === 'bulk'
+            ? `Are you sure you want to permanently delete all ${deleteTarget.count} selected interview sessions? This action cannot be undone.`
+            : `Are you sure you want to permanently delete ${deleteTarget?.label || 'this interview session'}? This action cannot be undone.`
+        }
+        confirmLabel="Delete"
+        loading={deleting}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={handleConfirmDelete}
+      />
     </div>
   );
 }

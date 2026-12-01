@@ -6,6 +6,7 @@ import Image from 'next/image';
 import { Icon } from '@iconify/react';
 import CandidateModal from './CandidateModal';
 import CandidateCsvModal from './CandidateCsvModal';
+import DeleteConfirmModal from './DeleteConfirmModal';
 import { formatDateTime } from './candidateUtils';
 import { apiFetch } from '@/components/common/apiFetch';
 import { CompanyTableSkeleton } from '@/components/common/Skeletons';
@@ -23,6 +24,8 @@ export default function CandidateView() {
   const [isSingleModalOpen, setIsSingleModalOpen] = useState(false);
   const [isCsvModalOpen, setIsCsvModalOpen] = useState(false);
   const [editingCandidate, setEditingCandidate] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
 
   const loadCandidates = useCallback(async () => {
     setLoading(true);
@@ -81,30 +84,46 @@ export default function CandidateView() {
     );
   };
 
-  const handleDeleteCandidate = async (id) => {
-    if (!confirm('Are you sure you want to permanently delete this candidate profile?')) return;
-    const res = await apiFetch(`/api/company/candidates/${id}`, { method: 'DELETE' });
-    if (res.ok) {
-      setCandidates((prev) => prev.filter((c) => c.id !== id));
-      setSelectedIds((prev) => prev.filter((item) => item !== id));
-    } else {
-      setError(res.error || 'Failed to delete candidate.');
-    }
+  const handleDeleteCandidate = (id) => {
+    const candidate = candidates.find((c) => c.id === id);
+    const label = candidate ? `${candidate.firstName} ${candidate.lastName}`.trim() : 'this candidate';
+    setDeleteTarget({ type: 'single', id, label });
   };
 
-  const handleDeleteSelected = async () => {
+  const handleDeleteSelected = () => {
     if (selectedIds.length === 0) return;
-    if (!confirm(`Delete all (${selectedIds.length}) selected candidate profiles?`)) return;
-    const res = await apiFetch('/api/company/candidates', {
-      method: 'DELETE',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ids: selectedIds }),
-    });
-    if (res.ok) {
-      setCandidates((prev) => prev.filter((c) => !selectedIds.includes(c.id)));
-      setSelectedIds([]);
-    } else {
-      setError(res.error || 'Failed to delete selected candidates.');
+    setDeleteTarget({ type: 'bulk', count: selectedIds.length });
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    setError('');
+    try {
+      if (deleteTarget.type === 'single') {
+        const res = await apiFetch(`/api/company/candidates/${deleteTarget.id}`, { method: 'DELETE' });
+        if (res.ok) {
+          setCandidates((prev) => prev.filter((c) => c.id !== deleteTarget.id));
+          setSelectedIds((prev) => prev.filter((item) => item !== deleteTarget.id));
+        } else {
+          setError(res.error || 'Failed to delete candidate.');
+        }
+      } else {
+        const res = await apiFetch('/api/company/candidates', {
+          method: 'DELETE',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ids: selectedIds }),
+        });
+        if (res.ok) {
+          setCandidates((prev) => prev.filter((c) => !selectedIds.includes(c.id)));
+          setSelectedIds([]);
+        } else {
+          setError(res.error || 'Failed to delete selected candidates.');
+        }
+      }
+      setDeleteTarget(null);
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -507,6 +526,24 @@ export default function CandidateView() {
         isOpen={isCsvModalOpen}
         onClose={() => setIsCsvModalOpen(false)}
         onImport={handleBatchImport}
+      />
+
+      <DeleteConfirmModal
+        isOpen={Boolean(deleteTarget)}
+        title={
+          deleteTarget?.type === 'bulk'
+            ? `Delete ${deleteTarget.count} Selected Candidate(s)?`
+            : 'Delete Candidate Profile?'
+        }
+        description={
+          deleteTarget?.type === 'bulk'
+            ? `Are you sure you want to permanently delete all ${deleteTarget.count} selected candidate profiles? This action cannot be undone.`
+            : `Are you sure you want to permanently delete ${deleteTarget?.label || 'this candidate profile'}? This action cannot be undone.`
+        }
+        confirmLabel="Delete"
+        loading={deleting}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={handleConfirmDelete}
       />
     </div>
   );
