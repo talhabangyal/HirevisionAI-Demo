@@ -75,8 +75,14 @@ export async function POST(request) {
     });
   } catch (err) {
     console.error('Login API error:', err);
+    const detail =
+      process.env.NODE_ENV !== 'production' && err?.message
+        ? ` (${err.code || 'ERR'}: ${err.message.split('\n')[0]})`
+        : '';
     return NextResponse.json(
-      { error: 'Authentication service error. Check PostgreSQL DATABASE_URL configuration.' },
+      {
+        error: `Authentication service error. Check PostgreSQL DATABASE_URL configuration.${detail}`,
+      },
       { status: 500 }
     );
   }

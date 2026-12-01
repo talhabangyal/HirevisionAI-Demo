@@ -133,8 +133,14 @@ export async function POST(request) {
     );
   } catch (err) {
     console.error('Register API error:', err);
+    const detail =
+      process.env.NODE_ENV !== 'production' && err?.message
+        ? ` (${err.code || 'ERR'}: ${err.message.split('\n')[0]})`
+        : '';
     return NextResponse.json(
-      { error: 'Unable to complete registration. Verify PostgreSQL DATABASE_URL connection.' },
+      {
+        error: `Unable to complete registration. Verify PostgreSQL DATABASE_URL connection.${detail}`,
+      },
       { status: 500 }
     );
   }
