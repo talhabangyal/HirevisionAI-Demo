@@ -1,9 +1,10 @@
 import { NextResponse } from 'next/server';
 import {
   prisma,
+  AUTH_COOKIE_NAME,
+  hashPassword,
   verifyPassword,
   signAuthToken,
-  setAuthCookie,
   sanitizeUser,
 } from '@/components/db';
 
@@ -22,10 +23,20 @@ export async function POST(request) {
     const normalizedEmail = email.trim().toLowerCase();
     const user = await prisma.user.findUnique({
       where: { email: normalizedEmail },
-      include: {
-        company: true,
-        candidateProfile: true,
-        reviewerProfile: true,
+      select: {
+        id: true,
+        email: true,
+        firstName: true,
+        lastName: true,
+        phone: true,
+        avatarUrl: true,
+        jobTitle: true,
+        bio: true,
+        role: true,
+        status: true,
+        companyId: true,
+        passwordHash: true,
+        createdAt: true,
       },
     });
 
@@ -51,11 +62,6 @@ export async function POST(request) {
       );
     }
 
-    await prisma.user.update({
-      where: { id: user.id },
-      data: { lastLoginAt: new Date() },
-    });
-
     const token = signAuthToken({
       userId: user.id,
       email: user.email,
@@ -63,16 +69,48 @@ export async function POST(request) {
       companyId: user.companyId,
     });
 
-    await setAuthCookie(token);
-
     const redirectTo =
       user.role === 'CANDIDATE' ? '/interview' : '/company/dashboard';
 
-    return NextResponse.json({
+    // Update lastLoginAt (and transparently upgrade legacy cost-12 hashes to cost-10)
+    // without blocking the login response.
+    const needsRehash =
+      typeof user.passwordHash === 'string' &&
+      (user.passwordHash.startsWith('$2b$12$') || user.passwordHash.startsWith('$2a$12$'));
+
+    if (needsRehash) {
+      hashPassword(password)
+        .then((newHash) =>
+          prisma.user.update({
+            where: { id: user.id },
+            data: { lastLoginAt: new Date(), passwordHash: newHash },
+          })
+        )
+        .catch(() => {});
+    } else {
+      prisma.user
+        .update({
+          where: { id: user.id },
+          data: { lastLoginAt: new Date() },
+        })
+        .catch(() => {});
+    }
+
+    const response = NextResponse.json({
       user: sanitizeUser(user),
       token,
       redirectTo,
     });
+
+    response.cookies.set(AUTH_COOKIE_NAME, token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      path: '/',
+      maxAge: 60 * 60 * 24 * 7,
+    });
+
+    return response;
   } catch (err) {
     console.error('Login API error:', err);
     const detail =

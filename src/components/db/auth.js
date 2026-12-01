@@ -10,7 +10,7 @@ const JWT_SECRET =
 const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '7d';
 export const AUTH_COOKIE_NAME = 'hv_auth_token';
 
-const BCRYPT_ROUNDS = 12;
+const BCRYPT_ROUNDS = 10;
 
 export async function hashPassword(plainPassword) {
   return bcrypt.hash(plainPassword, BCRYPT_ROUNDS);

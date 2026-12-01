@@ -4,6 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Icon } from '@iconify/react';
+import { apiFetch } from '@/components/common/apiFetch';
 
 export default function LoginForm({
   initialNext = '',
@@ -24,41 +25,35 @@ export default function LoginForm({
     setIsLoading(true);
     setError('');
 
-    try {
-      const res = await fetch('/api/auth/login', {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
-      });
+    const res = await apiFetch('/api/auth/login', {
+      method: 'POST',
+      skipAuthRedirect: true,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password }),
+    });
 
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || 'Invalid email or password.');
-        setIsLoading(false);
-        return;
-      }
-
-      const role = data.user?.role;
-      let target = data.redirectTo || (role === 'CANDIDATE' ? '/interview' : '/company/dashboard');
-
-      if (initialCode) {
-        target = `/interview/${encodeURIComponent(initialCode)}${
-          initialToken ? `?token=${encodeURIComponent(initialToken)}` : ''
-        }`;
-      } else if (initialNext) {
-        const isCompanyTarget = initialNext === '/company' || initialNext.startsWith('/company/');
-        if (!(role === 'CANDIDATE' && isCompanyTarget)) {
-          target = initialNext;
-        }
-      }
-
-      router.push(target);
-      router.refresh();
-    } catch {
-      setError('Unable to reach authentication server.');
+    if (!res.ok) {
+      setError(res.error || 'Invalid email or password.');
       setIsLoading(false);
+      return;
     }
+
+    const data = res.data || {};
+    const role = data.user?.role;
+    let target = data.redirectTo || (role === 'CANDIDATE' ? '/interview' : '/company/dashboard');
+
+    if (initialCode) {
+      target = `/interview/${encodeURIComponent(initialCode)}${
+        initialToken ? `?token=${encodeURIComponent(initialToken)}` : ''
+      }`;
+    } else if (initialNext) {
+      const isCompanyTarget = initialNext === '/company' || initialNext.startsWith('/company/');
+      if (!(role === 'CANDIDATE' && isCompanyTarget)) {
+        target = initialNext;
+      }
+    }
+
+    router.replace(target);
   };
 
   return (
