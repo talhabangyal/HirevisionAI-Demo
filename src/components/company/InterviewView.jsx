@@ -19,6 +19,7 @@ export default function InterviewView() {
   const [complexityFilter, setComplexityFilter] = useState('All');
 
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [editingInterview, setEditingInterview] = useState(null);
   const [activeSessionDetail, setActiveSessionDetail] = useState(null);
   const [toastMessage, setToastMessage] = useState(null);
 
@@ -69,8 +70,29 @@ export default function InterviewView() {
   const completedCount = interviews.filter((i) => i.status === 'completed').length;
   const terminatedCount = interviews.filter((i) => i.status === 'terminated').length;
 
-  const handleCreateInterviews = async (payload) => {
+  const handleSaveInterview = async (payload) => {
     setError('');
+    if (editingInterview) {
+      const res = await apiFetch(`/api/company/interviews/${editingInterview.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) {
+        setError(res.error || 'Failed to update interview.');
+        return;
+      }
+      if (res.data?.interview) {
+        setInterviews((prev) =>
+          prev.map((item) => (item.id === editingInterview.id ? res.data.interview : item))
+        );
+        showToast(`Updated interview session ${res.data.interview.interviewCode}.`);
+      }
+      setEditingInterview(null);
+      setIsCreateModalOpen(false);
+      return;
+    }
+
     const res = await apiFetch('/api/company/interviews', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -146,7 +168,10 @@ export default function InterviewView() {
         </div>
 
         <button
-          onClick={() => setIsCreateModalOpen(true)}
+          onClick={() => {
+            setEditingInterview(null);
+            setIsCreateModalOpen(true);
+          }}
           className="px-5 py-2.5 rounded-xl bg-[#1646E5] hover:bg-[#1238BE] text-white text-xs font-bold flex items-center gap-2 shadow-md cursor-pointer self-start lg:self-auto"
         >
           <Icon icon="solar:videocamera-record-bold" className="w-4 h-4 text-[#FF5412]" />
@@ -387,6 +412,17 @@ export default function InterviewView() {
                           Copy Login Link
                         </button>
                         <button
+                          onClick={() => {
+                            setEditingInterview(item);
+                            setIsCreateModalOpen(true);
+                          }}
+                          className="w-8 h-8 rounded-lg hover:bg-slate-100 text-slate-500 hover:text-[#1646E5] flex items-center justify-center cursor-pointer"
+                          title="Edit Interview"
+                          aria-label="Edit Interview"
+                        >
+                          <Icon icon="solar:pen-new-square-linear" className="w-4 h-4" />
+                        </button>
+                        <button
                           onClick={() => setActiveSessionDetail(item)}
                           className="w-8 h-8 rounded-lg hover:bg-slate-100 text-slate-500 flex items-center justify-center cursor-pointer"
                           title="Inspect Session"
@@ -414,8 +450,12 @@ export default function InterviewView() {
 
       <InterviewModal
         isOpen={isCreateModalOpen}
-        onClose={() => setIsCreateModalOpen(false)}
-        onSave={handleCreateInterviews}
+        editingInterview={editingInterview}
+        onClose={() => {
+          setIsCreateModalOpen(false);
+          setEditingInterview(null);
+        }}
+        onSave={handleSaveInterview}
       />
 
       {activeSessionDetail && (

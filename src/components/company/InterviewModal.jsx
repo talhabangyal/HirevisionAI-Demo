@@ -12,28 +12,39 @@ import {
 import { apiFetch } from '@/components/common/apiFetch';
 import { SkeletonBlock } from '@/components/common/Skeletons';
 
-function InterviewFormDialog({ onClose, onSave }) {
+function InterviewFormDialog({ editingInterview, onClose, onSave }) {
+  const isEditing = Boolean(editingInterview);
   const [candidates, setCandidates] = useState([]);
-  const [loadingCandidates, setLoadingCandidates] = useState(true);
+  const [loadingCandidates, setLoadingCandidates] = useState(!isEditing);
 
-  const [interviewName, setInterviewName] = useState('AI Developer Autonomous Screening');
-  const [position, setPosition] = useState('AI Developer');
-  const [complexity, setComplexity] = useState('Medium');
-  const [date, setDate] = useState(() => new Date().toISOString().split('T')[0]);
-  const [time, setTime] = useState('10:00');
-  const [duration, setDuration] = useState(20);
-  const [autoDisableAfterTest, setAutoDisableAfterTest] = useState(true);
-  const [requireDesktopApp, setRequireDesktopApp] = useState(false);
-  const [selectedProducts, setSelectedProducts] = useState([
-    'H-VOICE',
-    'H-SCREEN',
-    'H-SHIELD',
-    'H-ROUTE',
-  ]);
-  const [selectedCandidateIds, setSelectedCandidateIds] = useState([]);
+  const [interviewName, setInterviewName] = useState(
+    editingInterview?.name || 'AI Developer Autonomous Screening'
+  );
+  const [position, setPosition] = useState(editingInterview?.position || 'AI Developer');
+  const [complexity, setComplexity] = useState(editingInterview?.complexity || 'Medium');
+  const [date, setDate] = useState(
+    () => editingInterview?.date || new Date().toISOString().split('T')[0]
+  );
+  const [time, setTime] = useState(editingInterview?.time || '10:00');
+  const [duration, setDuration] = useState(editingInterview?.duration || 20);
+  const [autoDisableAfterTest, setAutoDisableAfterTest] = useState(
+    editingInterview ? Boolean(editingInterview.autoDisableAfterTest) : true
+  );
+  const [requireDesktopApp, setRequireDesktopApp] = useState(
+    editingInterview ? Boolean(editingInterview.requireDesktopApp) : false
+  );
+  const [selectedProducts, setSelectedProducts] = useState(
+    editingInterview?.products?.length
+      ? editingInterview.products
+      : ['H-VOICE', 'H-SCREEN', 'H-SHIELD', 'H-ROUTE']
+  );
+  const [selectedCandidateIds, setSelectedCandidateIds] = useState(
+    editingInterview?.candidate?.id ? [editingInterview.candidate.id] : []
+  );
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
+    if (isEditing) return undefined;
     let active = true;
     apiFetch('/api/company/candidates').then((res) => {
       if (!active) return;
@@ -48,15 +59,17 @@ function InterviewFormDialog({ onClose, onSave }) {
     return () => {
       active = false;
     };
-  }, []);
+  }, [isEditing]);
 
   const matchingCandidates = candidates.filter((c) => c.position === position);
 
   const handlePositionChange = (newPos) => {
     setPosition(newPos);
-    const matching = candidates.filter((c) => c.position === newPos);
-    setSelectedCandidateIds(matching.map((c) => c.id));
-    setInterviewName(`${newPos} Autonomous Screening`);
+    if (!isEditing) {
+      const matching = candidates.filter((c) => c.position === newPos);
+      setSelectedCandidateIds(matching.map((c) => c.id));
+      setInterviewName(`${newPos} Autonomous Screening`);
+    }
   };
 
   const handleToggleCandidate = (id) => {
@@ -95,7 +108,7 @@ function InterviewFormDialog({ onClose, onSave }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!interviewName.trim() || selectedCandidateIds.length === 0) return;
+    if (!interviewName.trim() || (!isEditing && selectedCandidateIds.length === 0)) return;
 
     setSubmitting(true);
     await onSave({
@@ -105,7 +118,7 @@ function InterviewFormDialog({ onClose, onSave }) {
       date,
       time,
       duration: Number(duration),
-      candidateIds: selectedCandidateIds,
+      ...(!isEditing ? { candidateIds: selectedCandidateIds } : {}),
       products: selectedProducts,
       autoDisableAfterTest,
       requireDesktopApp,
@@ -123,10 +136,12 @@ function InterviewFormDialog({ onClose, onSave }) {
             </div>
             <div>
               <h2 className="text-base sm:text-lg font-black text-slate-900">
-                Create & Schedule AI Interview
+                {isEditing ? 'Edit AI Interview' : 'Create & Schedule AI Interview'}
               </h2>
               <p className="text-xs text-slate-500">
-                Select post, eligible candidates, complexity, duration, and products from your portal.
+                {isEditing
+                  ? 'Update session title, post, schedule, complexity, duration, and products.'
+                  : 'Select post, eligible candidates, complexity, duration, and products from your portal.'}
               </p>
             </div>
           </div>
@@ -191,8 +206,32 @@ function InterviewFormDialog({ onClose, onSave }) {
             </div>
           </div>
 
-          {/* Matching Candidates */}
-          <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-3">
+          {/* Matching Candidates (Create) or Assigned Candidate (Edit) */}
+          {isEditing ? (
+            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <Image
+                  src={editingInterview.candidate?.profileImage || '/candidate-profile/default.svg'}
+                  alt={editingInterview.candidate?.firstName || 'Candidate'}
+                  width={36}
+                  height={36}
+                  className="w-9 h-9 rounded-full object-cover border border-slate-200"
+                />
+                <div>
+                  <p className="text-xs font-bold text-slate-900">
+                    {editingInterview.candidate?.firstName} {editingInterview.candidate?.lastName}
+                  </p>
+                  <p className="text-[10px] text-slate-500 font-mono">
+                    {editingInterview.candidate?.candidateCode} • {editingInterview.interviewCode}
+                  </p>
+                </div>
+              </div>
+              <span className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-blue-50 text-[#1646E5] border border-blue-200 uppercase">
+                {editingInterview.status}
+              </span>
+            </div>
+          ) : (
+            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-3">
             <div className="flex items-center justify-between pb-2 border-b border-slate-200/60">
               <span className="text-xs font-bold text-slate-900">
                 Candidates for {position} ({selectedCandidateIds.length}/{matchingCandidates.length})
@@ -263,7 +302,8 @@ function InterviewFormDialog({ onClose, onSave }) {
                 })}
               </div>
             )}
-          </div>
+            </div>
+          )}
 
           {/* Date, Time & Duration */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -398,11 +438,15 @@ function InterviewFormDialog({ onClose, onSave }) {
             </button>
             <button
               type="submit"
-              disabled={selectedCandidateIds.length === 0 || submitting}
+              disabled={(!isEditing && selectedCandidateIds.length === 0) || submitting}
               className="px-6 py-2.5 rounded-xl bg-[#1646E5] hover:bg-[#1238BE] disabled:opacity-40 text-white text-xs font-bold shadow-md cursor-pointer"
             >
               {submitting
-                ? 'Creating Interviews...'
+                ? isEditing
+                  ? 'Saving Changes...'
+                  : 'Creating Interviews...'
+                : isEditing
+                ? 'Save Changes'
                 : `Create Interview (${selectedCandidateIds.length})`}
             </button>
           </div>
@@ -412,7 +456,14 @@ function InterviewFormDialog({ onClose, onSave }) {
   );
 }
 
-export default function InterviewModal({ isOpen, onClose, onSave }) {
+export default function InterviewModal({ isOpen, editingInterview, onClose, onSave }) {
   if (!isOpen) return null;
-  return <InterviewFormDialog key="interview-create-modal" onClose={onClose} onSave={onSave} />;
+  return (
+    <InterviewFormDialog
+      key={editingInterview ? `edit-${editingInterview.id}` : 'interview-create-modal'}
+      editingInterview={editingInterview}
+      onClose={onClose}
+      onSave={onSave}
+    />
+  );
 }

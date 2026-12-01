@@ -1,5 +1,11 @@
 import { NextResponse } from 'next/server';
 import { prisma, requireRole } from '@/components/db';
+import {
+  PRODUCT_MAP_TO_ENUM,
+  COMPLEXITY_TO_ENUM,
+  resolveInterviewMode,
+  formatInterviewRecord,
+} from '../helpers';
 
 export async function GET(request, { params }) {
   const { error, session } = await requireRole(['ADMIN', 'COMPANY', 'REVIEWER'], request);
@@ -72,16 +78,52 @@ export async function PATCH(request, { params }) {
       }
     }
 
+    let enumProducts;
+    let resolvedMode;
+    if (Array.isArray(body.products)) {
+      enumProducts = body.products.map((p) => PRODUCT_MAP_TO_ENUM[p]).filter(Boolean);
+      if (enumProducts.length === 0) {
+        return NextResponse.json(
+          { error: 'At least one valid HireVision AI product must be selected.' },
+          { status: 400 }
+        );
+      }
+      resolvedMode = resolveInterviewMode(enumProducts, body.mode);
+    }
+
     const updated = await prisma.interview.update({
       where: { id },
       data: {
+        ...(body.name !== undefined && String(body.name).trim()
+          ? { name: String(body.name).trim() }
+          : {}),
+        ...(body.position !== undefined && String(body.position).trim()
+          ? { position: String(body.position).trim() }
+          : {}),
+        ...(body.complexity !== undefined
+          ? { complexity: COMPLEXITY_TO_ENUM[body.complexity] || existing.complexity }
+          : {}),
+        ...(body.date !== undefined ? { scheduledDate: body.date } : {}),
+        ...(body.time !== undefined ? { scheduledTime: body.time } : {}),
+        ...(body.duration !== undefined ? { durationMinutes: Number(body.duration) } : {}),
+        ...(enumProducts ? { products: enumProducts, mode: resolvedMode } : {}),
+        ...(body.autoDisableAfterTest !== undefined
+          ? { autoDisableAfterTest: Boolean(body.autoDisableAfterTest) }
+          : {}),
+        ...(body.requireDesktopApp !== undefined
+          ? { requireDesktopApp: Boolean(body.requireDesktopApp) }
+          : {}),
         ...(body.status ? { status: body.status.toUpperCase() } : {}),
         ...(body.score !== undefined ? { score: Number(body.score) } : {}),
         ...(body.proctoringSummary !== undefined ? { proctoringSummary: body.proctoringSummary } : {}),
       },
+      include: {
+        candidate: { include: { user: true } },
+        _count: { select: { flags: true } },
+      },
     });
 
-    return NextResponse.json({ interview: updated });
+    return NextResponse.json({ interview: formatInterviewRecord(updated) });
   } catch (err) {
     console.error('PATCH /api/company/interviews/[id] error:', err);
     return NextResponse.json({ error: 'Failed to update interview.' }, { status: 500 });
