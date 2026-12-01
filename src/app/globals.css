@@ -99,3 +99,30 @@
     animation: none;
   }
 }
+
+/* Smooth infinite logo marquee slider */
+@keyframes hvMarquee {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.animate-hv-marquee {
+  display: flex;
+  width: max-content;
+  will-change: transform;
+  animation: hvMarquee 28s linear infinite;
+}
+
+.animate-hv-marquee:hover {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-hv-marquee {
+    animation: none;
+  }
+}
