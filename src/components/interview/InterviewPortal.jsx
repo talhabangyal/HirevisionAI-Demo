@@ -47,7 +47,7 @@ export default function InterviewPortal({ initialCode = '', initialToken = '' })
         const data = await res.json();
 
         if (res.status === 401) {
-          router.push(`/interview/login?code=${encodeURIComponent(code || '')}&reason=auth_required`);
+          router.push(`/auth/login?mode=interview&code=${encodeURIComponent(code || '')}&reason=auth_required`);
           return;
         }
 
@@ -98,7 +98,7 @@ export default function InterviewPortal({ initialCode = '', initialToken = '' })
 
   const handleSignOut = async () => {
     await fetch('/api/auth/logout', { method: 'POST' });
-    router.push('/interview/login');
+    router.push('/auth/login?mode=interview');
     router.refresh();
   };
 

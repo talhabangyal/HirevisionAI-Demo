@@ -21,11 +21,6 @@ function verifyJwtEdgeSafe(token) {
 export function proxy(request) {
   const { pathname, search } = request.nextUrl;
 
-  // Candidate interview login page is public so candidates can authenticate with email & password
-  if (pathname === '/interview/login') {
-    return NextResponse.next();
-  }
-
   // Read token from HTTP-only cookie or Authorization: Bearer <jwt>
   let token = request.cookies.get(AUTH_COOKIE_NAME)?.value || null;
   if (!token) {
@@ -55,8 +50,10 @@ export function proxy(request) {
       );
     }
 
-    const loginTarget = isInterviewRoute ? '/interview/login' : '/auth/login';
-    const loginUrl = new URL(loginTarget, request.url);
+    const loginUrl = new URL('/auth/login', request.url);
+    if (isInterviewRoute) {
+      loginUrl.searchParams.set('mode', 'interview');
+    }
     loginUrl.searchParams.set('next', `${pathname}${search}`);
     loginUrl.searchParams.set('reason', 'auth_required');
     const response = NextResponse.redirect(loginUrl);

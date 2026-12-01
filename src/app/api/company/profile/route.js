@@ -1,9 +1,18 @@
 import { NextResponse } from 'next/server';
 import { prisma, requireRole, sanitizeUser } from '@/components/db';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET(request) {
   const { error, session } = await requireRole(['ADMIN', 'COMPANY', 'REVIEWER'], request);
   if (error) return error;
+
+  if (session.role !== 'ADMIN' && !session.companyId) {
+    return NextResponse.json(
+      { error: 'Forbidden: No company linked to this account.' },
+      { status: 403 }
+    );
+  }
 
   try {
     const user = await prisma.user.findUnique({
@@ -11,13 +20,17 @@ export async function GET(request) {
       include: { company: true },
     });
 
+    if (!user) {
+      return NextResponse.json({ error: 'Authenticated user not found.' }, { status: 404 });
+    }
+
     return NextResponse.json({
       personal: sanitizeUser(user),
-      company: user?.company || null,
+      company: user.company || null,
     });
   } catch (err) {
     console.error('GET /api/company/profile error:', err);
-    return NextResponse.json({ error: 'Failed to load profile.' }, { status: 500 });
+    return NextResponse.json({ error: 'Failed to load profile from database.' }, { status: 500 });
   }
 }
 
@@ -51,7 +64,10 @@ export async function PATCH(request) {
 
     if (section === 'company' && data) {
       if (!session.companyId) {
-        return NextResponse.json({ error: 'No company associated with this account.' }, { status: 400 });
+        return NextResponse.json(
+          { error: 'No company associated with this account.' },
+          { status: 403 }
+        );
       }
 
       const updatedCompany = await prisma.company.update({

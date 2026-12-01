@@ -2,14 +2,17 @@ import { NextResponse } from 'next/server';
 import crypto from 'crypto';
 import {
   prisma,
+  requireRole,
   hashPassword,
-  signAuthToken,
-  setAuthCookie,
   sanitizeUser,
   sendEmail,
 } from '@/components/db';
 
+// Company accounts can only be provisioned by an authenticated ADMIN
 export async function POST(request) {
+  const { error } = await requireRole(['ADMIN'], request);
+  if (error) return error;
+
   try {
     const body = await request.json();
     const {
@@ -107,27 +110,17 @@ export async function POST(request) {
       return { user, company };
     });
 
-    const token = signAuthToken({
-      userId: result.user.id,
-      email: result.user.email,
-      role: result.user.role,
-      companyId: result.user.companyId,
-    });
-
-    await setAuthCookie(token);
-
     await sendEmail({
       to: result.user.email,
       subject: 'Welcome to HireVision AI Enterprise Portal',
       templateName: 'welcome_registration',
-      text: `Hello ${result.user.firstName}, your HireVision AI ${result.user.role} account is ready.`,
+      text: `Hello ${result.user.firstName}, your HireVision AI ${result.user.role} account has been provisioned by an administrator.`,
     });
 
     return NextResponse.json(
       {
         user: sanitizeUser(result.user),
-        token,
-        redirectTo: '/company/dashboard',
+        company: result.company,
       },
       { status: 201 }
     );

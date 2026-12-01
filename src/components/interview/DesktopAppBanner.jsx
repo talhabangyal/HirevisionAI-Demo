@@ -12,19 +12,19 @@ export default function DesktopAppBanner({ interviewCode, accessToken, compact =
   const platforms = [
     {
       name: 'Windows',
-      badge: 'x64 Installer (.exe / .ps1)',
+      badge: 'x64 Native (.exe)',
       icon: 'solar:monitor-bold',
       href: '/api/desktop-download?platform=windows',
     },
     {
       name: 'macOS',
-      badge: 'Universal (.dmg / .command)',
+      badge: 'ARM Silicon & Intel (.dmg)',
       icon: 'solar:laptop-bold',
       href: '/api/desktop-download?platform=macos',
     },
     {
       name: 'Linux',
-      badge: 'GTK3 (.deb / .sh)',
+      badge: 'GTK3 (.deb / Installer)',
       icon: 'solar:programming-bold',
       href: '/api/desktop-download?platform=linux',
     },

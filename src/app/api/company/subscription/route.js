@@ -2,9 +2,15 @@ import { NextResponse } from 'next/server';
 import crypto from 'crypto';
 import { prisma, requireRole } from '@/components/db';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET(request) {
   const { error, session } = await requireRole(['ADMIN', 'COMPANY', 'REVIEWER'], request);
   if (error) return error;
+
+  if (session.role !== 'ADMIN' && !session.companyId) {
+    return NextResponse.json({ error: 'Forbidden: No company linked to this account.' }, { status: 403 });
+  }
 
   if (!session.companyId) {
     return NextResponse.json({ subscription: null, activeSeats: 0, invoices: [] });

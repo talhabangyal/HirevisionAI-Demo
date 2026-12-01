@@ -112,9 +112,15 @@ function formatInterviewRecord(rec) {
   };
 }
 
+export const dynamic = 'force-dynamic';
+
 export async function GET(request) {
   const { error, session } = await requireRole(['ADMIN', 'COMPANY', 'REVIEWER'], request);
   if (error) return error;
+
+  if (session.role !== 'ADMIN' && !session.companyId) {
+    return NextResponse.json({ error: 'Forbidden: No company linked to this account.' }, { status: 403 });
+  }
 
   try {
     const where = session.role === 'ADMIN' && !session.companyId
@@ -294,7 +300,7 @@ export async function POST(request) {
         return created;
       });
 
-      const directLoginUrl = `${appUrl}/interview/login?code=${encodeURIComponent(interview.interviewCode)}&token=${encodeURIComponent(interview.accessToken)}`;
+      const directLoginUrl = `${appUrl}/auth/login?mode=interview&code=${encodeURIComponent(interview.interviewCode)}&token=${encodeURIComponent(interview.accessToken)}`;
       const windowsDownloadUrl = `${appUrl}/api/desktop-download?platform=windows`;
       const macosDownloadUrl = `${appUrl}/api/desktop-download?platform=macos`;
       const linuxDownloadUrl = `${appUrl}/api/desktop-download?platform=linux`;

@@ -5,12 +5,14 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Icon } from '@iconify/react';
 
-export default function LoginForm({ initialNext = '', authRequired = false }) {
+export default function LoginForm({
+  initialNext = '',
+  initialCode = '',
+  initialToken = '',
+  authRequired = false,
+  isInterviewMode = false,
+}) {
   const router = useRouter();
-  const [mode, setMode] = useState('login'); // 'login' | 'register'
-  const [firstName, setFirstName] = useState('');
-  const [lastName, setLastName] = useState('');
-  const [companyName, setCompanyName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -23,29 +25,28 @@ export default function LoginForm({ initialNext = '', authRequired = false }) {
     setError('');
 
     try {
-      const endpoint = mode === 'register' ? '/api/auth/register' : '/api/auth/login';
-      const payload =
-        mode === 'register'
-          ? { firstName, lastName, companyName, email, password, role: 'COMPANY' }
-          : { email, password };
-
-      const res = await fetch(endpoint, {
+      const res = await fetch('/api/auth/login', {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
+        body: JSON.stringify({ email, password }),
       });
 
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || 'Authentication failed. Please check your credentials.');
+        setError(data.error || 'Invalid email or password.');
         setIsLoading(false);
         return;
       }
 
-      // Respect requested safe next path if permitted by role
       const role = data.user?.role;
-      let target = data.redirectTo || '/company/dashboard';
-      if (initialNext) {
+      let target = data.redirectTo || (role === 'CANDIDATE' ? '/interview' : '/company/dashboard');
+
+      if (initialCode) {
+        target = `/interview/${encodeURIComponent(initialCode)}${
+          initialToken ? `?token=${encodeURIComponent(initialToken)}` : ''
+        }`;
+      } else if (initialNext) {
         const isCompanyTarget = initialNext === '/company' || initialNext.startsWith('/company/');
         if (!(role === 'CANDIDATE' && isCompanyTarget)) {
           target = initialNext;
@@ -63,49 +64,26 @@ export default function LoginForm({ initialNext = '', authRequired = false }) {
   return (
     <div className="bg-white rounded-3xl p-8 sm:p-10 border border-slate-100 shadow-[0_16px_45px_rgba(15,23,42,0.06)] text-slate-900 transition-all">
       {/* Header */}
-      <div className="text-center mb-6">
+      <div className="text-center mb-7">
         <h2 className="text-2xl sm:text-[26px] font-bold text-slate-900 tracking-tight">
-          {mode === 'login' ? 'Welcome Back' : 'Create Company Account'}
+          {isInterviewMode ? 'Interview Sign In' : 'Welcome Back'}
         </h2>
         <p className="mt-1 text-xs text-slate-500 font-medium">
-          {mode === 'login'
-            ? 'Sign in with your Admin, Company, Reviewer, or Candidate account'
-            : 'Provision your organization portal with encrypted credentials'}
+          {isInterviewMode
+            ? 'Enter your email and password to start your interview'
+            : 'Log in to access your authorized HireVision AI workspace'}
         </p>
-      </div>
-
-      {/* Mode Switcher */}
-      <div className="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 rounded-xl mb-5">
-        <button
-          type="button"
-          onClick={() => {
-            setMode('login');
-            setError('');
-          }}
-          className={`py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-            mode === 'login' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500'
-          }`}
-        >
-          Sign In
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            setMode('register');
-            setError('');
-          }}
-          className={`py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-            mode === 'register' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500'
-          }`}
-        >
-          Register Company
-        </button>
+        {isInterviewMode && initialCode && (
+          <p className="mt-2 inline-block px-3 py-1 rounded-full bg-blue-50 border border-blue-200 font-mono text-[11px] font-bold text-[#1646E5]">
+            Interview ID: {initialCode}
+          </p>
+        )}
       </div>
 
       {authRequired && !error && (
         <div className="mb-4 p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-medium flex items-center gap-2">
           <Icon icon="solar:shield-keyhole-bold" className="w-4 h-4 shrink-0 text-[#FF5412]" />
-          <span>Authentication required. Sign in with a verified account to access that panel.</span>
+          <span>Please sign in with your verified credentials to continue.</span>
         </div>
       )}
 
@@ -116,54 +94,8 @@ export default function LoginForm({ initialNext = '', authRequired = false }) {
         </div>
       )}
 
+      {/* Unified Email & Password Login Form */}
       <form onSubmit={handleSubmit} className="space-y-4">
-        {mode === 'register' && (
-          <>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="relative border border-slate-200 rounded-xl px-4 pt-2.5 pb-2 focus-within:border-[#1646E5] bg-white">
-                <label className="block text-[11px] font-medium text-slate-400 leading-none mb-1">
-                  First Name
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={firstName}
-                  onChange={(e) => setFirstName(e.target.value)}
-                  placeholder="First name"
-                  className="w-full text-xs font-medium text-slate-900 focus:outline-none bg-transparent"
-                />
-              </div>
-              <div className="relative border border-slate-200 rounded-xl px-4 pt-2.5 pb-2 focus-within:border-[#1646E5] bg-white">
-                <label className="block text-[11px] font-medium text-slate-400 leading-none mb-1">
-                  Last Name
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={lastName}
-                  onChange={(e) => setLastName(e.target.value)}
-                  placeholder="Last name"
-                  className="w-full text-xs font-medium text-slate-900 focus:outline-none bg-transparent"
-                />
-              </div>
-            </div>
-
-            <div className="relative border border-slate-200 rounded-xl px-4 pt-2.5 pb-2 focus-within:border-[#1646E5] bg-white">
-              <label className="block text-[11px] font-medium text-slate-400 leading-none mb-1">
-                Company Name
-              </label>
-              <input
-                type="text"
-                required
-                value={companyName}
-                onChange={(e) => setCompanyName(e.target.value)}
-                placeholder="Acme Enterprise Inc."
-                className="w-full text-xs font-medium text-slate-900 focus:outline-none bg-transparent"
-              />
-            </div>
-          </>
-        )}
-
         {/* Email */}
         <div className="relative border border-slate-200 rounded-xl px-4 pt-2.5 pb-2 focus-within:border-[#1646E5] focus-within:ring-2 focus-within:ring-[#1646E5]/15 transition-all bg-white">
           <label
@@ -196,7 +128,6 @@ export default function LoginForm({ initialNext = '', authRequired = false }) {
               id="password"
               type={showPassword ? 'text' : 'password'}
               required
-              minLength={mode === 'register' ? 8 : 1}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••••••"
@@ -225,25 +156,25 @@ export default function LoginForm({ initialNext = '', authRequired = false }) {
           {isLoading ? (
             <span className="inline-block w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
           ) : (
-            <span>{mode === 'login' ? 'Sign In' : 'Create Enterprise Account'}</span>
+            <span>{isInterviewMode ? 'Start Interview' : 'Sign In'}</span>
           )}
         </button>
 
-        {/* Footer Links */}
-        <div className="pt-3 flex items-center justify-between text-xs text-slate-500 font-medium">
-          <Link
-            href="/auth/forgot-password"
-            className="text-[#1646E5] font-semibold hover:underline"
-          >
-            Reset Password
-          </Link>
-          <Link
-            href="/interview/login"
-            className="text-slate-600 hover:text-[#1646E5] font-semibold"
-          >
-            Candidate Interview Sign In →
-          </Link>
-        </div>
+        {/* Company / Portal login shows Forgot Password only (no Register Company, no Candidate Interview link).
+            Interview mode shows ONLY Email & Password inputs. */}
+        {!isInterviewMode && (
+          <div className="pt-4 text-center">
+            <p className="text-xs text-slate-500 font-medium">
+              Forgot your password?{' '}
+              <Link
+                href="/auth/forgot-password"
+                className="text-[#1646E5] font-semibold hover:underline cursor-pointer"
+              >
+                Reset Password
+              </Link>
+            </p>
+          </div>
+        )}
       </form>
     </div>
   );

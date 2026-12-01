@@ -5,83 +5,94 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { Icon } from '@iconify/react';
 
-export default function ProfileView() {
+function normalizePersonal(data) {
+  return {
+    firstName: data?.firstName || '',
+    lastName: data?.lastName || '',
+    email: data?.email || '',
+    phone: data?.phone || '',
+    jobTitle: data?.jobTitle || '',
+    bio: data?.bio || '',
+    avatarUrl: data?.avatarUrl || '/company-profile/company-avatar-1.svg',
+    role: data?.role || '',
+  };
+}
+
+function normalizeCompany(data) {
+  return {
+    id: data?.id || '',
+    name: data?.name || '',
+    industry: data?.industry || '',
+    website: data?.website || '',
+    department: data?.department || '',
+    headquarters: data?.headquarters || '',
+    size: data?.size || '',
+    logoUrl: data?.logoUrl || '/logo/hirevision-logo.svg',
+    description: data?.description || '',
+    billingEmail: data?.billingEmail || '',
+  };
+}
+
+export default function ProfileView({ initialPersonal = null, initialCompany = null }) {
   const [activeTab, setActiveTab] = useState('personal'); // 'personal' | 'company'
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!initialPersonal);
   const [error, setError] = useState('');
 
-  const [personal, setPersonal] = useState({
-    firstName: '',
-    lastName: '',
-    email: '',
-    phone: '',
-    jobTitle: '',
-    bio: '',
-    avatarUrl: '/company-profile/company-avatar-1.svg',
-    role: '',
-  });
-  const [tempPersonal, setTempPersonal] = useState(personal);
+  const [personal, setPersonal] = useState(() => normalizePersonal(initialPersonal));
+  const [tempPersonal, setTempPersonal] = useState(() => normalizePersonal(initialPersonal));
   const [isEditingPersonal, setIsEditingPersonal] = useState(false);
   const [personalSaved, setPersonalSaved] = useState(false);
   const [uploadingPersonal, setUploadingPersonal] = useState(false);
   const personalFileInputRef = useRef(null);
 
-  const [company, setCompany] = useState({
-    name: '',
-    industry: '',
-    website: '',
-    department: '',
-    headquarters: '',
-    size: '',
-    logoUrl: '/logo/hirevision-logo.svg',
-    description: '',
-  });
-  const [tempCompany, setTempCompany] = useState(company);
+  const [company, setCompany] = useState(() => normalizeCompany(initialCompany));
+  const [tempCompany, setTempCompany] = useState(() => normalizeCompany(initialCompany));
   const [isEditingCompany, setIsEditingCompany] = useState(false);
   const [companySaved, setCompanySaved] = useState(false);
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const logoFileInputRef = useRef(null);
 
   useEffect(() => {
-    fetch('/api/company/profile')
+    let active = true;
+    fetch('/api/company/profile', { credentials: 'include', cache: 'no-store' })
       .then(async (res) => {
+        const contentType = res.headers.get('content-type') || '';
+        if (!contentType.includes('application/json')) {
+          throw new Error(`Unexpected response status (${res.status})`);
+        }
         const data = await res.json();
+        if (!active) return;
         if (!res.ok) {
-          setError(data.error || 'Please sign in to view and edit your profile.');
+          setError(data.error || 'Failed to load authenticated profile.');
           return;
         }
         if (data.personal) {
-          const p = {
-            firstName: data.personal.firstName || '',
-            lastName: data.personal.lastName || '',
-            email: data.personal.email || '',
-            phone: data.personal.phone || '',
-            jobTitle: data.personal.jobTitle || '',
-            bio: data.personal.bio || '',
-            avatarUrl: data.personal.avatarUrl || '/company-profile/company-avatar-1.svg',
-            role: data.personal.role || '',
-          };
+          const p = normalizePersonal(data.personal);
           setPersonal(p);
           setTempPersonal(p);
         }
         if (data.company) {
-          const c = {
-            name: data.company.name || '',
-            industry: data.company.industry || '',
-            website: data.company.website || '',
-            department: data.company.department || '',
-            headquarters: data.company.headquarters || '',
-            size: data.company.size || '',
-            logoUrl: data.company.logoUrl || '/logo/hirevision-logo.svg',
-            description: data.company.description || '',
-          };
+          const c = normalizeCompany(data.company);
           setCompany(c);
           setTempCompany(c);
         }
+        setError('');
       })
-      .catch(() => setError('Unable to reach profile API.'))
-      .finally(() => setLoading(false));
-  }, []);
+      .catch((err) => {
+        if (!active) return;
+        // Only surface error if SSR didn't already load valid profile data
+        if (!initialPersonal) {
+          setError(err?.message || 'Failed to load profile from API.');
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [initialPersonal]);
 
   const handleSavePersonal = async (e) => {
     e.preventDefault();
@@ -89,6 +100,7 @@ export default function ProfileView() {
     try {
       const res = await fetch('/api/company/profile', {
         method: 'PATCH',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ section: 'personal', data: tempPersonal }),
       });
@@ -97,7 +109,9 @@ export default function ProfileView() {
         setError(data.error || 'Failed to update personal details.');
         return;
       }
-      setPersonal({ ...tempPersonal });
+      const saved = normalizePersonal(data.personal || tempPersonal);
+      setPersonal(saved);
+      setTempPersonal(saved);
       setIsEditingPersonal(false);
       setPersonalSaved(true);
       window.dispatchEvent(new Event('hv_company_updated'));
@@ -114,7 +128,11 @@ export default function ProfileView() {
     try {
       const formData = new FormData();
       formData.append('file', file);
-      const res = await fetch('/api/upload-company-avatar', { method: 'POST', body: formData });
+      const res = await fetch('/api/upload-company-avatar', {
+        method: 'POST',
+        credentials: 'include',
+        body: formData,
+      });
       const data = await res.json();
       if (res.ok && data.filePath) {
         setTempPersonal((prev) => ({ ...prev, avatarUrl: data.filePath }));
@@ -131,6 +149,7 @@ export default function ProfileView() {
     try {
       const res = await fetch('/api/company/profile', {
         method: 'PATCH',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ section: 'company', data: tempCompany }),
       });
@@ -139,7 +158,9 @@ export default function ProfileView() {
         setError(data.error || 'Failed to update company details.');
         return;
       }
-      setCompany({ ...tempCompany });
+      const saved = normalizeCompany(data.company || tempCompany);
+      setCompany(saved);
+      setTempCompany(saved);
       setIsEditingCompany(false);
       setCompanySaved(true);
       window.dispatchEvent(new Event('hv_company_updated'));
@@ -157,7 +178,11 @@ export default function ProfileView() {
       const formData = new FormData();
       formData.append('file', file);
       formData.append('companyName', tempCompany.name || company.name || 'company');
-      const res = await fetch('/api/upload-company-logo', { method: 'POST', body: formData });
+      const res = await fetch('/api/upload-company-logo', {
+        method: 'POST',
+        credentials: 'include',
+        body: formData,
+      });
       const data = await res.json();
       if (res.ok && data.filePath) {
         setTempCompany((prev) => ({ ...prev, logoUrl: data.filePath }));
@@ -173,10 +198,10 @@ export default function ProfileView() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-            Account & Profile Settings
+            Account &amp; Profile Settings
           </h1>
           <p className="text-xs text-slate-500 mt-1">
-            Manage personal administrator credentials and company branding independently.
+            {company.name ? `${company.name} • ` : ''}Manage your verified personal credentials and company details.
           </p>
         </div>
         <Link
@@ -239,7 +264,7 @@ export default function ProfileView() {
                   {personal.firstName} {personal.lastName}
                 </h2>
                 <p className="text-xs text-slate-500">
-                  {personal.jobTitle || personal.role || 'Account User'}
+                  {personal.jobTitle || personal.role} • {personal.email}
                 </p>
                 {isEditingPersonal && (
                   <div className="mt-2">
@@ -363,14 +388,15 @@ export default function ProfileView() {
               <div className="w-20 h-14 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-center p-2">
                 <Image
                   src={(isEditingCompany ? tempCompany.logoUrl : company.logoUrl) || '/logo/hirevision-logo.svg'}
-                  alt="Company Logo"
+                  alt={company.name || 'Company Logo'}
                   width={100}
                   height={40}
                   className="max-h-10 w-auto object-contain"
                 />
               </div>
               <div>
-                <h2 className="text-lg font-bold text-slate-900">{company.name || 'Company Organization'}</h2>
+                <h2 className="text-lg font-bold text-slate-900">{company.name}</h2>
+                <p className="text-xs text-slate-500">{company.billingEmail || personal.email}</p>
                 {isEditingCompany && (
                   <div className="mt-2">
                     <input

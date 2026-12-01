@@ -34,7 +34,8 @@ if(WIN32)
     )
 
 elseif(APPLE)
-    message(STATUS "Configuring installable HireVision Lockdown Client for macOS (Cocoa + WKWebView)")
+    message(STATUS "Configuring installable Universal (ARM64 + Intel x86_64) HireVision Lockdown Client for macOS")
+    set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "Build Universal Binary for Apple Silicon & Intel" FORCE)
     enable_language(OBJCXX)
     add_executable(HireVisionLockdown MACOSX_BUNDLE
         ${COMMON_SOURCES}

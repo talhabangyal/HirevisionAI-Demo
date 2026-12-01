@@ -1,14 +1,24 @@
 import { CompanyLayout, ProfileView } from '@/components/company';
+import { getAuthSession, sanitizeUser } from '@/components/db';
+
+export const dynamic = 'force-dynamic';
 
 export const metadata = {
   title: 'Company Profile & Settings – HireVision AI',
-  description: 'Manage company administrator profile, credentials, and talent intelligence settings.',
+  description: 'Manage company administrator profile, credentials, and organization settings.',
 };
 
-export default function ProfilePage() {
+export default async function ProfilePage() {
+  const session = await getAuthSession();
+  const initialPersonal = session?.user ? sanitizeUser(session.user) : null;
+  const initialCompany = session?.company || null;
+
   return (
     <CompanyLayout searchPlaceholder="Search Profile, Settings, Credentials...">
-      <ProfileView />
+      <ProfileView
+        initialPersonal={initialPersonal}
+        initialCompany={initialCompany}
+      />
     </CompanyLayout>
   );
 }

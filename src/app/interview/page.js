@@ -16,10 +16,10 @@ export default async function CandidateInterviewPage({ searchParams }) {
   const token = typeof sp?.token === 'string' ? sp.token : '';
 
   if (!session) {
-    const qs = new URLSearchParams({ reason: 'auth_required' });
+    const qs = new URLSearchParams({ mode: 'interview', reason: 'auth_required' });
     if (code) qs.set('code', code);
     if (token) qs.set('token', token);
-    redirect(`/interview/login?${qs.toString()}`);
+    redirect(`/auth/login?${qs.toString()}`);
   }
 
   return <InterviewPortal initialCode={code} initialToken={token} />;

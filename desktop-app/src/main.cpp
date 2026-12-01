@@ -2,6 +2,7 @@
 
 #include <chrono>
 #include <cstdlib>
+#include <cstring>
 #include <iostream>
 #include <sstream>
 
@@ -120,10 +121,9 @@ int main(int argc, char* argv[]) {
         ApiClient::verifyDesktopHandshake(config);
     }
 
-    // 4. Launch directly into authenticated Candidate Login Page inside the locked desktop WebView
-    // Candidate enters email & password -> backend JWT verified -> scheduled countdown / interview starts.
+    // 4. Launch directly into unified main Auth Login Page in interview mode (Email & Password only)
     std::ostringstream url;
-    url << config.webAppBaseUrl << "/interview/login?client=desktop&platform=" << LockdownManager::platformName();
+    url << config.webAppBaseUrl << "/auth/login?mode=interview&client=desktop&platform=" << LockdownManager::platformName();
     if (!config.interviewCode.empty()) {
         url << "&code=" << config.interviewCode;
         if (!config.accessToken.empty()) {

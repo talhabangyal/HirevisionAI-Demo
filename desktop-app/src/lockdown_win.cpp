@@ -3,9 +3,11 @@
 #include "lockdown.h"
 
 #include <windows.h>
+#include <shellapi.h>
 #include <tlhelp32.h>
 #include <algorithm>
 #include <iostream>
+#include <string>
 
 namespace {
 
@@ -19,7 +21,6 @@ const std::vector<std::wstring> kBlockedApps = {
     L"discord.exe",
     L"snippingtool.exe",
     L"screenclippinghost.exe",
-    L"zoom.exe",
 };
 
 LRESULT CALLBACK LowLevelKeyboardProc(int nCode, WPARAM wParam, LPARAM lParam) {
@@ -95,35 +96,48 @@ std::string LockdownManager::platformName() {
 }
 
 int LockdownManager::launchLockedWebView(const std::string& targetUrl) {
-    // Creates borderless topmost fullscreen window hosting WebView2 pointing to targetUrl.
-    std::cout << "[HireVision Windows Lockdown] Launching Fullscreen Kiosk -> " << targetUrl << std::endl;
+    // Launch Microsoft Edge in strict fullscreen kiosk mode while our WH_KEYBOARD_LL hook remains active
+    std::string edgeCmd =
+        "\"C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe\" --kiosk \"" +
+        targetUrl + "\" --edge-kiosk-type=fullscreen --no-first-run";
 
-    WNDCLASSW wc{};
-    wc.lpfnWndProc = DefWindowProcW;
-    wc.hInstance = GetModuleHandleW(nullptr);
-    wc.lpszClassName = L"HireVisionLockdownKioskWindow";
-    RegisterClassW(&wc);
+    STARTUPINFOA si{};
+    si.cb = sizeof(si);
+    PROCESS_INFORMATION pi{};
 
-    int screenW = GetSystemMetrics(SM_CXSCREEN);
-    int screenH = GetSystemMetrics(SM_CYSCREEN);
+    std::vector<char> mutableCmd(edgeCmd.begin(), edgeCmd.end());
+    mutableCmd.push_back('\0');
 
-    HWND hwnd = CreateWindowExW(
-        WS_EX_TOPMOST,
-        wc.lpszClassName,
-        L"HireVision AI — Locked Interview Environment",
-        WS_POPUP | WS_VISIBLE,
-        0, 0, screenW, screenH,
-        nullptr, nullptr, wc.hInstance, nullptr
+    BOOL started = CreateProcessA(
+        nullptr,
+        mutableCmd.data(),
+        nullptr,
+        nullptr,
+        FALSE,
+        0,
+        nullptr,
+        nullptr,
+        &si,
+        &pi
     );
 
-    if (!hwnd) return 1;
-
-    // Attach Microsoft WebView2 ICoreWebView2Controller here in release builds and Navigate(targetUrl).
-    MSG msg{};
-    while (GetMessageW(&msg, nullptr, 0, 0)) {
-        TranslateMessage(&msg);
-        DispatchMessageW(&msg);
+    if (!started) {
+        // Fallback to default browser handler if Edge is not in default x86 path
+        ShellExecuteA(nullptr, "open", targetUrl.c_str(), nullptr, nullptr, SW_SHOWMAXIMIZED);
+        return 0;
     }
+
+    // Pump Windows messages so WH_KEYBOARD_LL hook remains responsive until kiosk browser exits
+    MSG msg{};
+    while (WaitForSingleObject(pi.hProcess, 50) == WAIT_TIMEOUT) {
+        while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
+            TranslateMessage(&msg);
+            DispatchMessageW(&msg);
+        }
+    }
+
+    CloseHandle(pi.hProcess);
+    CloseHandle(pi.hThread);
     return 0;
 }
 

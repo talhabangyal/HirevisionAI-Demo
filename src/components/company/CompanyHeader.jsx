@@ -23,7 +23,7 @@ export default function CompanyHeader({
   const profileRef = useRef(null);
 
   const loadHeaderData = () => {
-    fetch('/api/auth/me')
+    fetch('/api/auth/me', { credentials: 'include', cache: 'no-store' })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (data?.user) setUser(data.user);
@@ -31,7 +31,7 @@ export default function CompanyHeader({
       })
       .catch(() => {});
 
-    fetch('/api/company/notifications')
+    fetch('/api/company/notifications', { credentials: 'include', cache: 'no-store' })
       .then((res) => (res.ok ? res.json() : { notifications: [] }))
       .then((data) => {
         if (Array.isArray(data.notifications)) {
@@ -80,9 +80,9 @@ export default function CompanyHeader({
   };
 
   const hasUnread = notifications.some((n) => n.isUnread);
-  const displayName = user ? `${user.firstName} ${user.lastName}` : 'Sign In Required';
-  const displayRole = user ? user.jobTitle || user.role : 'Guest';
-  const displayEmail = user?.email || 'Not authenticated';
+  const displayName = user ? `${user.firstName} ${user.lastName}` : 'Loading...';
+  const displayRole = user ? user.jobTitle || company?.name || user.role : '';
+  const displayEmail = user?.email || '';
   const avatarSrc = user?.avatarUrl || '/company-profile/company-avatar-1.svg';
   const companyLogo = company?.logoUrl || '/logo/hirevision-logo.svg';
 

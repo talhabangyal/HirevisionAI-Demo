@@ -2,7 +2,6 @@ import fs from 'fs';
 import path from 'path';
 import { PrismaClient } from '@prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
-import pg from 'pg';
 
 const globalForPrisma = globalThis;
 
@@ -34,12 +33,8 @@ function getPrismaClient() {
   if (globalForPrisma.prisma && globalForPrisma.prismaUrl !== currentUrl) {
     globalForPrisma.prisma.$disconnect().catch(() => {});
   }
-  if (globalForPrisma.pgPool && globalForPrisma.prismaUrl !== currentUrl) {
-    globalForPrisma.pgPool.end().catch(() => {});
-  }
 
-  const pool = new pg.Pool({ connectionString: currentUrl });
-  const adapter = new PrismaPg(pool);
+  const adapter = new PrismaPg({ connectionString: currentUrl });
 
   const client = new PrismaClient({
     adapter,
@@ -47,7 +42,6 @@ function getPrismaClient() {
   });
 
   if (process.env.NODE_ENV !== 'production') {
-    globalForPrisma.pgPool = pool;
     globalForPrisma.prisma = client;
     globalForPrisma.prismaUrl = currentUrl;
   }

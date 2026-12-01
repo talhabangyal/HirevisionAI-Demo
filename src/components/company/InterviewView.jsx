@@ -129,7 +129,7 @@ export default function InterviewView() {
   };
 
   const copyCandidateLink = (item) => {
-    const url = `${window.location.origin}/interview/login?code=${encodeURIComponent(item.interviewCode)}&token=${encodeURIComponent(item.accessToken)}`;
+    const url = `${window.location.origin}/auth/login?mode=interview&code=${encodeURIComponent(item.interviewCode)}&token=${encodeURIComponent(item.accessToken)}`;
     navigator.clipboard?.writeText(url).catch(() => {});
     showToast(`Authenticated candidate login link copied for ${item.interviewCode}`);
   };
