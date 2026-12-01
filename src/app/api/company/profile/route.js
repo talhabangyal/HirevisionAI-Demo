@@ -68,6 +68,7 @@ export async function PATCH(request) {
           ...(data.headquarters !== undefined ? { headquarters: data.headquarters.trim() || null } : {}),
           ...(data.size !== undefined ? { size: data.size.trim() || null } : {}),
           ...(data.logoUrl !== undefined ? { logoUrl: data.logoUrl } : {}),
+          ...(data.desktopIconUrl !== undefined ? { desktopIconUrl: data.desktopIconUrl || null } : {}),
           ...(data.description !== undefined ? { description: data.description.trim() || null } : {}),
         },
       });

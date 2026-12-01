@@ -13,6 +13,7 @@ import InterviewCountdownLock, { getInterviewStartTimeMs } from './InterviewCoun
 import DesktopAppBanner from './DesktopAppBanner';
 import { apiFetch } from '@/components/common/apiFetch';
 import { SkeletonBlock } from '@/components/common/Skeletons';
+import DesktopPowerExitButton from '@/components/common/DesktopPowerExitButton';
 
 export default function InterviewPortal({ initialCode = '', initialToken = '' }) {
   const router = useRouter();
@@ -146,20 +147,37 @@ export default function InterviewPortal({ initialCode = '', initialToken = '' })
     );
   }
 
+  const activeCompany = interview?.company || assignedInterviews[0]?.company || null;
+  const companyLogo = activeCompany?.logoUrl || '/logo/hirevision-logo.svg';
+  const companyDesktopIcon = activeCompany?.desktopIconUrl || '/logo/hirevision-desktop-icon.svg';
+
   return (
     <div className="min-h-screen bg-[#F4F7FC] flex flex-col">
       {/* Clean Top Bar */}
-      <header className="w-full bg-white border-b border-slate-200/80 px-6 sm:px-8 lg:px-12 py-4 flex items-center justify-between">
-        <Link href="/" className="flex items-center gap-2">
-          <Image
-            src="/logo/hirevision-logo.svg"
-            alt="HireVision AI"
-            width={150}
-            height={34}
-            className="h-8 w-auto object-contain"
-            priority
-          />
-        </Link>
+      <header className="w-full bg-white border-b border-slate-200/80 px-6 sm:px-8 lg:px-12 py-4 flex items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <Link href="/" className="flex items-center gap-2.5">
+            <Image
+              src={companyDesktopIcon}
+              alt={activeCompany?.name ? `${activeCompany.name} App Icon` : 'HireVision Desktop Icon'}
+              width={32}
+              height={32}
+              className="w-8 h-8 rounded-lg object-contain border border-slate-200/80 bg-slate-50 p-0.5"
+              priority
+            />
+            <Image
+              src={companyLogo}
+              alt={activeCompany?.name || 'HireVision AI'}
+              width={150}
+              height={34}
+              className="h-8 w-auto object-contain"
+              priority
+            />
+          </Link>
+          <span className="hidden md:inline-flex items-center px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-bold">
+            Developed by HireVision AI
+          </span>
+        </div>
 
         <div className="flex items-center gap-3">
           <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-[#1646E5] text-xs font-bold border border-blue-200">
@@ -395,6 +413,13 @@ export default function InterviewPortal({ initialCode = '', initialToken = '' })
           />
         )}
       </main>
+
+      <footer className="w-full border-t border-slate-200/70 bg-white/80 px-6 sm:px-8 lg:px-12 py-3 text-center text-[11px] font-semibold text-slate-500">
+        {activeCompany?.name ? `${activeCompany.name} Interview Portal • ` : ''}
+        Developed by <span className="text-[#1646E5] font-bold">HireVision AI</span>
+      </footer>
+
+      <DesktopPowerExitButton />
     </div>
   );
 }

@@ -95,15 +95,43 @@ std::string LockdownManager::platformName() {
 
 int LockdownManager::launchLockedWebView(const std::string& targetUrl) {
     GtkWidget* window = gtk_window_new(GTK_WINDOW_TOPLEVEL);
-    gtk_window_set_title(GTK_WINDOW(window), "HireVision AI — Locked Interview Environment");
+    gtk_window_set_title(GTK_WINDOW(window), "HireVision AI Lockdown — Developed by HireVision AI");
     gtk_window_set_decorated(GTK_WINDOW(window), FALSE);
     gtk_window_set_keep_above(GTK_WINDOW(window), TRUE);
     gtk_window_fullscreen(GTK_WINDOW(window));
 
+    GtkWidget* overlay = gtk_overlay_new();
     WebKitWebView* webView = WEBKIT_WEB_VIEW(webkit_web_view_new());
     webkit_web_view_load_uri(webView, targetUrl.c_str());
+    gtk_container_add(GTK_CONTAINER(overlay), GTK_WIDGET(webView));
 
-    gtk_container_add(GTK_CONTAINER(window), GTK_WIDGET(webView));
+    // Bottom-right Power button to close the locked desktop app
+    GtkWidget* powerBtn = gtk_button_new_with_label("⏻");
+    gtk_widget_set_size_request(powerBtn, 52, 52);
+    gtk_widget_set_halign(powerBtn, GTK_ALIGN_END);
+    gtk_widget_set_valign(powerBtn, GTK_ALIGN_END);
+    gtk_widget_set_margin_end(powerBtn, 22);
+    gtk_widget_set_margin_bottom(powerBtn, 22);
+    gtk_widget_set_tooltip_text(powerBtn, "Close HireVision Lockdown App (Developed by HireVision AI)");
+
+    GtkCssProvider* css = gtk_css_provider_new();
+    gtk_css_provider_load_from_data(
+        css,
+        "button { background: #0f172a; color: #ffffff; border-radius: 9999px; font-size: 20px; border: 2px solid #334155; } "
+        "button:hover { background: #dc2626; border-color: #f87171; }",
+        -1,
+        nullptr
+    );
+    gtk_style_context_add_provider(
+        gtk_widget_get_style_context(powerBtn),
+        GTK_STYLE_PROVIDER(css),
+        GTK_STYLE_PROVIDER_PRIORITY_APPLICATION
+    );
+    g_object_unref(css);
+    g_signal_connect(powerBtn, "clicked", G_CALLBACK(gtk_main_quit), nullptr);
+
+    gtk_overlay_add_overlay(GTK_OVERLAY(overlay), powerBtn);
+    gtk_container_add(GTK_CONTAINER(window), overlay);
     g_signal_connect(window, "key-press-event", G_CALLBACK(onKeyPress), nullptr);
     g_signal_connect(window, "destroy", G_CALLBACK(gtk_main_quit), nullptr);
 

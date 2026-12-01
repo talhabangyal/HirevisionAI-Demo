@@ -15,9 +15,10 @@ if(WIN32)
     add_executable(HireVisionLockdown WIN32
         ${COMMON_SOURCES}
         src/lockdown_win.cpp
+        packaging/windows/app.rc
     )
     target_compile_definitions(HireVisionLockdown PRIVATE HV_PLATFORM_WINDOWS UNICODE _UNICODE)
-    target_link_libraries(HireVisionLockdown PRIVATE user32 winhttp bcrypt advapi32 shell32)
+    target_link_libraries(HireVisionLockdown PRIVATE user32 gdi32 winhttp bcrypt advapi32 shell32)
 
     install(TARGETS HireVisionLockdown RUNTIME DESTINATION bin)
 
@@ -88,6 +89,9 @@ elseif(UNIX)
     install(TARGETS HireVisionLockdown RUNTIME DESTINATION bin)
     install(FILES packaging/linux/hirevision-lockdown.desktop
             DESTINATION share/applications)
+    install(FILES assets/hirevision.png
+            DESTINATION share/icons/hicolor/256x256/apps
+            RENAME hirevision-lockdown.png)
 
     # CPack Debian Installer (.deb)
     set(CPACK_GENERATOR "DEB")

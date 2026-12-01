@@ -12,6 +12,8 @@
     <string>1.0.0</string>
     <key>CFBundleExecutable</key>
     <string>HireVisionLockdown</string>
+    <key>CFBundleIconFile</key>
+    <string>hirevision</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>NSCameraUsageDescription</key>

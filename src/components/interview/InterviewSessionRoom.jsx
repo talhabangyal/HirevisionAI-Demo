@@ -1,7 +1,9 @@
 'use client';
 
 import { useState, useEffect, useRef, useCallback } from 'react';
+import Image from 'next/image';
 import { Icon } from '@iconify/react';
+import DesktopPowerExitButton from '@/components/common/DesktopPowerExitButton';
 
 export default function InterviewSessionRoom({ interview, deviceConfig, onFinished }) {
   const videoRef = useRef(null);
@@ -513,6 +515,22 @@ export default function InterviewSessionRoom({ interview, deviceConfig, onFinish
       {/* Top Lockdown Bar */}
       <header className="w-full px-6 py-3.5 bg-slate-900 border-b border-slate-800 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
+          <Image
+            src={interview?.company?.desktopIconUrl || '/logo/hirevision-desktop-icon.svg'}
+            alt="App Icon"
+            width={32}
+            height={32}
+            className="w-8 h-8 rounded-lg object-contain bg-white/10 p-0.5 border border-slate-700"
+          />
+          {interview?.company?.logoUrl && (
+            <Image
+              src={interview.company.logoUrl}
+              alt={interview.company?.name || 'Company Logo'}
+              width={90}
+              height={28}
+              className="h-6 w-auto object-contain bg-white rounded-md px-1.5 py-0.5"
+            />
+          )}
           <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
           <div>
             <p className="text-xs font-black tracking-tight text-white">
@@ -520,7 +538,8 @@ export default function InterviewSessionRoom({ interview, deviceConfig, onFinish
             </p>
             <p className="text-[11px] text-slate-400">
               {interview.interviewCode} • {interview.position} • Products:{' '}
-              {products.map((p) => p.replace('_', '-')).join(', ')}
+              {products.map((p) => p.replace('_', '-')).join(', ')} •{' '}
+              <span className="text-slate-300 font-semibold">Developed by HireVision AI</span>
             </p>
           </div>
         </div>
@@ -754,6 +773,7 @@ export default function InterviewSessionRoom({ interview, deviceConfig, onFinish
           </div>
         </div>
       )}
+      <DesktopPowerExitButton />
     </div>
   );
 }

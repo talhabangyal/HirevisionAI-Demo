@@ -34,7 +34,7 @@ export async function GET(request) {
       const interview = await prisma.interview.findFirst({
         where: code ? { interviewCode: code } : { accessToken: token },
         include: {
-          company: { select: { id: true, name: true, logoUrl: true } },
+          company: { select: { id: true, name: true, logoUrl: true, desktopIconUrl: true } },
           candidate: {
             include: { user: { select: { firstName: true, lastName: true, email: true } } },
           },
@@ -77,7 +77,7 @@ export async function GET(request) {
       const interviews = await prisma.interview.findMany({
         where: { candidateId: session.candidateProfile.id },
         include: {
-          company: { select: { id: true, name: true, logoUrl: true } },
+          company: { select: { id: true, name: true, logoUrl: true, desktopIconUrl: true } },
           questions: { orderBy: { orderIndex: 'asc' } },
         },
         orderBy: { createdAt: 'desc' },
@@ -89,7 +89,7 @@ export async function GET(request) {
       const interviews = await prisma.interview.findMany({
         where: { companyId: session.companyId },
         include: {
-          company: { select: { id: true, name: true, logoUrl: true } },
+          company: { select: { id: true, name: true, logoUrl: true, desktopIconUrl: true } },
           questions: { orderBy: { orderIndex: 'asc' } },
         },
         orderBy: { createdAt: 'desc' },

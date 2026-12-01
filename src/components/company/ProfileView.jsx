@@ -31,6 +31,7 @@ function normalizeCompany(data) {
     headquarters: data?.headquarters || '',
     size: data?.size || '',
     logoUrl: data?.logoUrl || '/logo/hirevision-logo.svg',
+    desktopIconUrl: data?.desktopIconUrl || '/logo/hirevision-desktop-icon.svg',
     description: data?.description || '',
     billingEmail: data?.billingEmail || '',
   };
@@ -62,7 +63,9 @@ export default function ProfileView({ initialPersonal = null, initialCompany = n
   const [isEditingCompany, setIsEditingCompany] = useState(false);
   const [companySaved, setCompanySaved] = useState(false);
   const [uploadingLogo, setUploadingLogo] = useState(false);
+  const [uploadingDesktopIcon, setUploadingDesktopIcon] = useState(false);
   const logoFileInputRef = useRef(null);
+  const desktopIconFileInputRef = useRef(null);
 
   useEffect(() => {
     let active = true;
@@ -175,6 +178,28 @@ export default function ProfileView({ initialPersonal = null, initialCompany = n
     } finally {
       setUploadingLogo(false);
       if (logoFileInputRef.current) logoFileInputRef.current.value = '';
+    }
+  };
+
+  const handleDesktopIconUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingDesktopIcon(true);
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('companyName', tempCompany.name || company.name || 'company');
+      formData.append('iconType', 'desktop-icon');
+      const res = await apiFetch('/api/upload-company-logo', {
+        method: 'POST',
+        body: formData,
+      });
+      if (res.ok && res.data?.filePath) {
+        setTempCompany((prev) => ({ ...prev, desktopIconUrl: res.data.filePath }));
+      }
+    } finally {
+      setUploadingDesktopIcon(false);
+      if (desktopIconFileInputRef.current) desktopIconFileInputRef.current.value = '';
     }
   };
 
@@ -377,11 +402,20 @@ export default function ProfileView({ initialPersonal = null, initialCompany = n
                   className="max-h-10 w-auto object-contain"
                 />
               </div>
+              <div className="w-14 h-14 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-center p-2" title="Desktop Application Icon">
+                <Image
+                  src={(isEditingCompany ? tempCompany.desktopIconUrl : company.desktopIconUrl) || '/logo/hirevision-desktop-icon.svg'}
+                  alt="Desktop App Icon"
+                  width={40}
+                  height={40}
+                  className="w-10 h-10 rounded-xl object-contain"
+                />
+              </div>
               <div>
                 <h2 className="text-lg font-bold text-slate-900">{company.name}</h2>
                 <p className="text-xs text-slate-500">{company.billingEmail || personal.email}</p>
                 {isEditingCompany && (
-                  <div className="mt-2">
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
                     <input
                       ref={logoFileInputRef}
                       type="file"
@@ -396,6 +430,22 @@ export default function ProfileView({ initialPersonal = null, initialCompany = n
                       className="px-3 py-1.5 rounded-lg bg-blue-50 text-[#1646E5] text-xs font-bold cursor-pointer"
                     >
                       {uploadingLogo ? 'Uploading...' : 'Upload Company Logo'}
+                    </button>
+
+                    <input
+                      ref={desktopIconFileInputRef}
+                      type="file"
+                      accept="image/*"
+                      onChange={handleDesktopIconUpload}
+                      className="hidden"
+                    />
+                    <button
+                      type="button"
+                      disabled={uploadingDesktopIcon}
+                      onClick={() => desktopIconFileInputRef.current?.click()}
+                      className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer"
+                    >
+                      {uploadingDesktopIcon ? 'Uploading...' : 'Upload Desktop Icon'}
                     </button>
                   </div>
                 )}

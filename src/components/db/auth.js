@@ -105,6 +105,7 @@ export async function getAuthSession(request = null, options = {}) {
                   headquarters: true,
                   size: true,
                   logoUrl: true,
+                  desktopIconUrl: true,
                   description: true,
                   billingEmail: true,
                 },

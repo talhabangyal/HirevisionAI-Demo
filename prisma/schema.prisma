@@ -114,6 +114,7 @@ model Company {
   headquarters   String?
   size           String?
   logoUrl        String?
+  desktopIconUrl String?
   description    String?  @db.Text
   billingEmail   String?
   taxId          String?

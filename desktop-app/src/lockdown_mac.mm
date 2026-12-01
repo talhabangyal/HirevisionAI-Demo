@@ -4,6 +4,25 @@
 #import <WebKit/WebKit.h>
 #include "lockdown.h"
 
+@interface HVPowerExitHandler : NSObject
+- (void)onPowerExitClicked:(id)sender;
+@end
+
+@implementation HVPowerExitHandler
+- (void)onPowerExitClicked:(id)sender {
+    (void)sender;
+    NSAlert* alert = [[NSAlert alloc] init];
+    [alert setMessageText:@"Close HireVision AI Lockdown?"];
+    [alert setInformativeText:@"Developed by HireVision AI"];
+    [alert addButtonWithTitle:@"Close App"];
+    [alert addButtonWithTitle:@"Cancel"];
+    if ([alert runModal] == NSAlertFirstButtonReturn) {
+        hirevision::LockdownManager::disableKioskLockdown();
+        [NSApp terminate:nil];
+    }
+}
+@end
+
 namespace hirevision {
 
 bool LockdownManager::enableKioskLockdown() {
@@ -67,12 +86,38 @@ int LockdownManager::launchLockedWebView(const std::string& targetUrl) {
                         backing:NSBackingStoreBuffered
                           defer:NO];
         [window setLevel:NSScreenSaverWindowLevel];
-        [window setTitle:@"HireVision AI — Locked Interview Environment"];
+        [window setTitle:@"HireVision AI Lockdown — Developed by HireVision AI"];
 
+        NSView* container = [[NSView alloc] initWithFrame:frame];
         WKWebViewConfiguration* config = [[WKWebViewConfiguration alloc] init];
         WKWebView* webView = [[WKWebView alloc] initWithFrame:frame configuration:config];
+        [webView setAutoresizingMask:(NSViewWidthSizable | NSViewHeightSizable)];
         NSURL* url = [NSURL URLWithString:[NSString stringWithUTF8String:targetUrl.c_str()]];
         [webView loadRequest:[NSURLRequest requestWithURL:url]];
+        [container addSubview:webView];
+
+        // Bottom-right Power button to close the locked desktop app
+        HVPowerExitHandler* exitHandler = [[HVPowerExitHandler alloc] init];
+        const CGFloat btnSize = 52.0;
+        const CGFloat margin = 22.0;
+        NSButton* powerBtn = [[NSButton alloc] initWithFrame:NSMakeRect(
+            frame.size.width - btnSize - margin,
+            margin,
+            btnSize,
+            btnSize
+        )];
+        [powerBtn setWantsLayer:YES];
+        powerBtn.layer.backgroundColor = [[NSColor colorWithRed:0.06 green:0.09 blue:0.16 alpha:0.95] CGColor];
+        powerBtn.layer.cornerRadius = btnSize / 2.0;
+        [powerBtn setBordered:NO];
+        [powerBtn setTitle:@"⏻"];
+        [powerBtn setFont:[NSFont systemFontOfSize:22 weight:NSFontWeightBold]];
+        [powerBtn setContentTintColor:[NSColor whiteColor]];
+        [powerBtn setToolTip:@"Close HireVision Lockdown App (Developed by HireVision AI)"];
+        [powerBtn setAutoresizingMask:(NSViewMinXMargin | NSViewMaxYMargin)];
+        [powerBtn setTarget:exitHandler];
+        [powerBtn setAction:@selector(onPowerExitClicked:)];
+        [container addSubview:powerBtn positioned:NSWindowAbove relativeTo:webView];
 
         // Strict keyboard allowlist: ONLY A-Z, 0-9, Enter, Spacebar, Shift, and Caps Lock
         [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskKeyDown
@@ -102,7 +147,7 @@ int LockdownManager::launchLockedWebView(const std::string& targetUrl) {
             return nil;
         }];
 
-        [window setContentView:webView];
+        [window setContentView:container];
         [window makeKeyAndOrderFront:nil];
         [NSApp activateIgnoringOtherApps:YES];
         [NSApp run];

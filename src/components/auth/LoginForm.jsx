@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Icon } from '@iconify/react';
 import { apiFetch } from '@/components/common/apiFetch';
+import DesktopPowerExitButton from '@/components/common/DesktopPowerExitButton';
 
 export default function LoginForm({
   initialNext = '',
@@ -179,7 +180,14 @@ export default function LoginForm({
             </p>
           </div>
         )}
+        {isInterviewMode && (
+          <p className="pt-3 text-center text-[11px] font-semibold text-slate-400">
+            Secure Interview Environment • Developed by{' '}
+            <span className="text-[#1646E5] font-bold">HireVision AI</span>
+          </p>
+        )}
       </form>
+      <DesktopPowerExitButton />
     </div>
   );
 }
