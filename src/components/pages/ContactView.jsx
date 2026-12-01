@@ -26,13 +26,27 @@ export default function ContactView({ onOpenDemo }) {
     onOpenDemo?.(mode);
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
-    setTimeout(() => {
+    try {
+      await fetch('/api/contact', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          fullName: formData.name,
+          email: formData.email,
+          company: formData.company,
+          subject: formData.inquiryType,
+          message: formData.message,
+        }),
+      });
+    } catch {
+      // Keep UX smooth
+    } finally {
       setLoading(false);
       setSubmitted(true);
-    }, 800);
+    }
   };
 
   return (

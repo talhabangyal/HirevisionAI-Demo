@@ -8,20 +8,33 @@ export default function ForgotPasswordForm() {
   const [email, setEmail] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [error, setError] = useState('');
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setIsLoading(true);
-    setTimeout(() => {
+    setError('');
+    try {
+      const res = await fetch('/api/auth/forgot-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || 'Failed to send reset instructions.');
+      } else {
+        setSubmitted(true);
+      }
+    } catch {
+      setError('Unable to connect to authentication server.');
+    } finally {
       setIsLoading(false);
-      setSubmitted(true);
-    }, 700);
+    }
   };
 
   return (
     <div className="bg-white rounded-3xl p-8 sm:p-10 border border-slate-100 shadow-[0_16px_45px_rgba(15,23,42,0.06)] text-slate-900 transition-all">
-      
-      {/* Header */}
       <div className="text-center mb-8">
         <h2 className="text-2xl sm:text-[26px] font-bold text-slate-900 tracking-tight">
           Reset Password
@@ -31,21 +44,21 @@ export default function ForgotPasswordForm() {
         </p>
       </div>
 
+      {error && (
+        <div className="mb-4 p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-medium">
+          {error}
+        </div>
+      )}
+
       {submitted ? (
         <div className="text-center py-6 space-y-4">
           <div className="w-14 h-14 rounded-full bg-blue-50 border border-blue-200 flex items-center justify-center mx-auto text-[#1646E5]">
             <Icon icon="solar:letter-opened-bold" className="w-7 h-7" />
           </div>
-
-          <h3 className="text-lg font-bold text-slate-900">
-            Check your inbox
-          </h3>
-
+          <h3 className="text-lg font-bold text-slate-900">Check your inbox</h3>
           <p className="text-xs text-slate-600 leading-relaxed max-w-sm mx-auto">
-            We&apos;ve dispatched password reset instructions to{' '}
-            <strong className="text-slate-900 font-semibold">{email || 'your email'}</strong>. Please follow the link provided in the message.
+            If an account exists for <strong className="text-slate-900">{email}</strong>, password reset instructions have been queued for delivery.
           </p>
-
           <div className="pt-4 space-y-2">
             <Link
               href="/auth/login"
@@ -53,21 +66,18 @@ export default function ForgotPasswordForm() {
             >
               Back to Log In
             </Link>
-
             <button
               onClick={() => setSubmitted(false)}
-              className="w-full py-2 text-xs text-slate-500 hover:text-slate-800 font-medium transition-colors"
+              className="w-full py-2 text-xs text-slate-500 hover:text-slate-800 font-medium transition-colors cursor-pointer"
             >
-              Didn&apos;t receive it? Try another email
+              Try another email
             </button>
           </div>
         </div>
       ) : (
         <form onSubmit={handleSubmit} className="space-y-4">
-          
-          {/* Email Input Field matching reference styling */}
           <div className="relative border border-slate-200 rounded-xl px-4 pt-2.5 pb-2 focus-within:border-[#1646E5] focus-within:ring-2 focus-within:ring-[#1646E5]/15 transition-all bg-white">
-            <label 
+            <label
               htmlFor="reset-email"
               className="block text-[11px] font-medium text-slate-400 select-none leading-none mb-1"
             >
@@ -84,7 +94,6 @@ export default function ForgotPasswordForm() {
             />
           </div>
 
-          {/* Action Button */}
           <button
             type="submit"
             disabled={isLoading}
@@ -97,22 +106,16 @@ export default function ForgotPasswordForm() {
             )}
           </button>
 
-          {/* Back to Login Footer */}
           <div className="pt-4 text-center">
             <p className="text-xs text-slate-500 font-medium">
               Remember your password?{' '}
-              <Link
-                href="/auth/login"
-                className="text-[#1646E5] font-semibold hover:underline cursor-pointer"
-              >
+              <Link href="/auth/login" className="text-[#1646E5] font-semibold hover:underline">
                 Log In
               </Link>
             </p>
           </div>
-
         </form>
       )}
-
     </div>
   );
 }

@@ -7,7 +7,6 @@ import {
   formatDateTime,
   EMPLOYEE_ROLES,
   EMPLOYEE_DEPARTMENTS,
-  TOTAL_SUBSCRIPTION_SEATS,
 } from './userUtils';
 
 const AVATAR_OPTIONS = [
@@ -16,7 +15,7 @@ const AVATAR_OPTIONS = [
   { label: 'Default Lead', path: '/company-profile/default.svg' },
 ];
 
-function UserFormDialog({ editingEmployee, activeSeatsCount, onClose, onSave }) {
+function UserFormDialog({ editingEmployee, activeSeatsCount, maxSeats = 25, onClose, onSave }) {
   const [firstName, setFirstName] = useState(editingEmployee ? editingEmployee.firstName : '');
   const [lastName, setLastName] = useState(editingEmployee ? editingEmployee.lastName : '');
   const [email, setEmail] = useState(editingEmployee ? editingEmployee.email : '');
@@ -97,7 +96,7 @@ function UserFormDialog({ editingEmployee, activeSeatsCount, onClose, onSave }) 
     onSave(employeeData);
   };
 
-  const remainingSeats = TOTAL_SUBSCRIPTION_SEATS - activeSeatsCount;
+  const remainingSeats = Math.max(0, maxSeats - activeSeatsCount);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs overflow-y-auto">
@@ -133,7 +132,7 @@ function UserFormDialog({ editingEmployee, activeSeatsCount, onClose, onSave }) 
             <div className="flex items-center gap-2">
               <Icon icon="solar:card-recive-bold" className="w-4 h-4 text-[#1646E5] shrink-0" />
               <span className="text-slate-700">
-                Talent Team Admin Seats: <strong className="text-slate-900 font-bold">{activeSeatsCount}</strong> of <strong>{TOTAL_SUBSCRIPTION_SEATS}</strong> used
+                Talent Team Admin Seats: <strong className="text-slate-900 font-bold">{activeSeatsCount}</strong> of <strong>{maxSeats}</strong> used
               </span>
             </div>
             <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">
@@ -394,7 +393,8 @@ function UserFormDialog({ editingEmployee, activeSeatsCount, onClose, onSave }) 
 export default function UserModal({
   isOpen,
   editingEmployee,
-  activeSeatsCount = 14,
+  activeSeatsCount = 0,
+  maxSeats = 25,
   onClose,
   onSave,
 }) {
@@ -405,6 +405,7 @@ export default function UserModal({
       key={editingEmployee ? editingEmployee.id : 'new-employee'}
       editingEmployee={editingEmployee}
       activeSeatsCount={activeSeatsCount}
+      maxSeats={maxSeats}
       onClose={onClose}
       onSave={onSave}
     />

@@ -1,75 +1,79 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { Icon } from '@iconify/react';
 import UserModal from './UserModal';
 import UserCsvModal from './UserCsvModal';
-import {
-  INITIAL_EMPLOYEES,
-  TOTAL_SUBSCRIPTION_SEATS,
-  EMPLOYEE_ROLES,
-  getStoredEmployees,
-  saveStoredEmployees,
-} from './userUtils';
+import { EMPLOYEE_ROLES } from './userUtils';
 
 export default function UserView() {
-  const [employees, setEmployees] = useState(INITIAL_EMPLOYEES);
+  const [employees, setEmployees] = useState([]);
+  const [maxSeats, setMaxSeats] = useState(25);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [selectedIds, setSelectedIds] = useState([]);
-  const [activeTab, setActiveTab] = useState('active'); // 'active' | 'archived'
+  const [activeTab, setActiveTab] = useState('active');
   const [searchQuery, setSearchQuery] = useState('');
   const [roleFilter, setRoleFilter] = useState('All');
 
-  // Modals state
   const [isSingleModalOpen, setIsSingleModalOpen] = useState(false);
   const [isCsvModalOpen, setIsCsvModalOpen] = useState(false);
   const [editingEmployee, setEditingEmployee] = useState(null);
 
-  // Load from localStorage on mount
-  useEffect(() => {
-    const loaded = getStoredEmployees();
-    setEmployees(loaded);
+  const loadEmployees = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const res = await fetch('/api/company/users');
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || 'Sign in as a Company Admin to manage reviewer seats.');
+        setEmployees([]);
+      } else {
+        setEmployees(data.employees || []);
+        if (typeof data.maxSeats === 'number') setMaxSeats(data.maxSeats);
+      }
+    } catch {
+      setError('Failed to connect to database API.');
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
-  // Update storage & dispatch event whenever employees state changes
-  const updateEmployees = (newEmployees) => {
-    setEmployees(newEmployees);
-    saveStoredEmployees(newEmployees);
-  };
+  useEffect(() => {
+    loadEmployees();
+  }, [loadEmployees]);
 
-  // Filter employees
   const filteredEmployees = employees.filter((emp) => {
     if (activeTab === 'active' && emp.status !== 'active') return false;
-    if (activeTab === 'archived' && emp.status !== 'archived') return false;
-
+    if (activeTab === 'archived' && emp.status === 'active') return false;
     if (roleFilter !== 'All' && emp.role !== roleFilter) return false;
 
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
       const fullName = `${emp.firstName} ${emp.lastName}`.toLowerCase();
-      const email = emp.email.toLowerCase();
-      const id = emp.id.toLowerCase();
-      const role = emp.role.toLowerCase();
-      const dept = emp.department ? emp.department.toLowerCase() : '';
-      return fullName.includes(q) || email.includes(q) || id.includes(q) || role.includes(q) || dept.includes(q);
+      const code = (emp.employeeCode || emp.id || '').toLowerCase();
+      return (
+        fullName.includes(q) ||
+        emp.email.toLowerCase().includes(q) ||
+        code.includes(q) ||
+        emp.role.toLowerCase().includes(q) ||
+        (emp.department || '').toLowerCase().includes(q)
+      );
     }
-
     return true;
   });
 
   const activeCount = employees.filter((e) => e.status === 'active').length;
-  const archivedCount = employees.filter((e) => e.status === 'archived').length;
+  const archivedCount = employees.filter((e) => e.status !== 'active').length;
   const totalFlagsAssisted = employees.reduce((sum, e) => sum + (e.flagsAssisted || 0), 0);
   const totalVerifiedInterviews = employees.reduce((sum, e) => sum + (e.verifiedInterviews || 0), 0);
+  const seatsPercentage = maxSeats > 0 ? Math.round((activeCount / maxSeats) * 100) : 0;
 
-  // Selection handlers
   const handleSelectAll = (e) => {
-    if (e.target.checked) {
-      setSelectedIds(filteredEmployees.map((e) => e.id));
-    } else {
-      setSelectedIds([]);
-    }
+    setSelectedIds(e.target.checked ? filteredEmployees.map((e) => e.id) : []);
   };
 
   const handleSelectRow = (id) => {
@@ -78,122 +82,158 @@ export default function UserView() {
     );
   };
 
-  // Delete single employee
-  const handleDeleteEmployee = (id) => {
-    if (confirm('Are you sure you want to delete this reviewer employee? This will free up 1 Talent Team Admin seat.')) {
-      const next = employees.filter((e) => e.id !== id);
-      updateEmployees(next);
-      setSelectedIds((prev) => prev.filter((item) => item !== id));
-    }
-  };
-
-  // Delete all selected
-  const handleDeleteSelected = () => {
-    if (selectedIds.length === 0) return;
-    if (confirm(`Are you sure you want to delete all (${selectedIds.length}) selected employees?`)) {
-      const next = employees.filter((e) => !selectedIds.includes(e.id));
-      updateEmployees(next);
-      setSelectedIds([]);
-    }
-  };
-
-  // Toggle archive / active status
-  const handleToggleArchive = (id) => {
-    const next = employees.map((emp) => {
-      if (emp.id === id) {
-        const newStatus = emp.status === 'active' ? 'archived' : 'active';
-        return { ...emp, status: newStatus };
+  const handleDeleteEmployee = async (id) => {
+    if (!confirm('Delete this reviewer employee and free 1 Talent Team Admin seat?')) return;
+    try {
+      const res = await fetch(`/api/company/users/${id}`, { method: 'DELETE' });
+      if (res.ok) {
+        setEmployees((prev) => prev.filter((e) => e.id !== id));
+        setSelectedIds((prev) => prev.filter((item) => item !== id));
       }
-      return emp;
-    });
-    updateEmployees(next);
+    } catch {
+      setError('Failed to delete reviewer.');
+    }
   };
 
-  // Save single employee (Add or Edit)
-  const handleSaveEmployee = (empData) => {
-    if (editingEmployee) {
-      const next = employees.map((e) => (e.id === empData.id ? { ...e, ...empData } : e));
-      updateEmployees(next);
-    } else {
-      // Check seat limit
-      if (activeCount >= TOTAL_SUBSCRIPTION_SEATS) {
-        alert(`Cannot add employee: All ${TOTAL_SUBSCRIPTION_SEATS} Talent Team Admin Seats from your subscription are currently in use. Please upgrade your seats on the Subscription page.`);
+  const handleDeleteSelected = async () => {
+    if (selectedIds.length === 0) return;
+    if (!confirm(`Delete all (${selectedIds.length}) selected reviewers?`)) return;
+    try {
+      const res = await fetch('/api/company/users', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids: selectedIds }),
+      });
+      if (res.ok) {
+        setEmployees((prev) => prev.filter((e) => !selectedIds.includes(e.id)));
+        setSelectedIds([]);
+      }
+    } catch {
+      setError('Failed to delete selected reviewers.');
+    }
+  };
+
+  const handleToggleArchive = async (emp) => {
+    const nextStatus = emp.status === 'active' ? 'ARCHIVED' : 'ACTIVE';
+    try {
+      const res = await fetch(`/api/company/users/${emp.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      const data = await res.json();
+      if (res.ok && data.employee) {
+        setEmployees((prev) => prev.map((e) => (e.id === emp.id ? data.employee : e)));
+      }
+    } catch {
+      setError('Failed to update reviewer status.');
+    }
+  };
+
+  const handleSaveEmployee = async (empData) => {
+    setError('');
+    try {
+      if (editingEmployee) {
+        const res = await fetch(`/api/company/users/${editingEmployee.id}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(empData),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          setError(data.error || 'Failed to update reviewer.');
+          return;
+        }
+        setEmployees((prev) =>
+          prev.map((e) => (e.id === editingEmployee.id ? data.employee : e))
+        );
+      } else {
+        const res = await fetch('/api/company/users', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ...empData, employeeCode: empData.id }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          setError(data.error || 'Failed to add reviewer.');
+          return;
+        }
+        if (data.employee) {
+          setEmployees((prev) => [data.employee, ...prev]);
+        }
+      }
+      setIsSingleModalOpen(false);
+      setEditingEmployee(null);
+    } catch {
+      setError('Database request failed.');
+    }
+  };
+
+  const handleBatchImport = async (importedList) => {
+    setError('');
+    try {
+      const res = await fetch('/api/company/users', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          employees: importedList.map((e) => ({ ...e, employeeCode: e.id })),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || 'Batch import failed.');
         return;
       }
-      const next = [empData, ...employees];
-      updateEmployees(next);
+      if (Array.isArray(data.employees)) {
+        setEmployees((prev) => [...data.employees, ...prev]);
+      }
+    } catch {
+      setError('Batch import failed.');
     }
-    setIsSingleModalOpen(false);
-    setEditingEmployee(null);
   };
-
-  // Batch import CSV
-  const handleBatchImport = (importedList) => {
-    const next = [...importedList, ...employees];
-    updateEmployees(next);
-  };
-
-  const openAddModal = () => {
-    if (activeCount >= TOTAL_SUBSCRIPTION_SEATS) {
-      alert(`Subscription Notice: You have used all ${TOTAL_SUBSCRIPTION_SEATS} Talent Team Admin Seats. Manage your seats or upgrade on the Subscription page.`);
-      return;
-    }
-    setEditingEmployee(null);
-    setIsSingleModalOpen(true);
-  };
-
-  const openEditModal = (emp) => {
-    setEditingEmployee(emp);
-    setIsSingleModalOpen(true);
-  };
-
-  const seatsPercentage = Math.round((activeCount / TOTAL_SUBSCRIPTION_SEATS) * 100);
 
   return (
     <div className="w-full mx-auto px-4 sm:px-8 py-8 space-y-8">
-      
-      {/* Page Header */}
+      {/* Header */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-2 border-b border-slate-200/80">
         <div>
           <div className="flex flex-wrap items-center gap-2 mb-2">
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 border border-blue-200 text-[#1646E5] text-[11px] font-bold uppercase tracking-wider">
-              <span className="w-2 h-2 rounded-full bg-[#1646E5] animate-pulse" />
-              <span>Interview Reviewers & Proctoring Verifiers</span>
+              <span>Company-Linked Reviewers & AI Verifiers</span>
             </span>
-
-            {/* Sync Badge Linked to Subscription */}
             <Link
               href="/company/subscription"
-              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 hover:bg-slate-200/80 text-slate-700 text-[11px] font-bold transition-colors cursor-pointer border border-slate-200/80"
-              title="View in Subscription & Licensing Hub"
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 hover:bg-slate-200/80 text-slate-700 text-[11px] font-bold transition-colors border border-slate-200/80"
             >
               <Icon icon="solar:card-recive-bold" className="w-3.5 h-3.5 text-[#1646E5]" />
-              <span>Subscription Seats: {activeCount} / {TOTAL_SUBSCRIPTION_SEATS} Allocated</span>
-              <Icon icon="solar:arrow-right-linear" className="w-3 h-3 text-slate-400" />
+              <span>
+                Subscription Seats: {activeCount} / {maxSeats} Allocated
+              </span>
             </Link>
           </div>
-
           <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
             Company Reviewers & AI Verifiers
           </h1>
-          <p className="text-xs sm:text-sm text-slate-500 mt-1 max-w-2xl leading-relaxed">
-            Company employees who review candidate interviews, assist when AI models flag anomalies (proctoring, audio, or confidence), and certify final scores. Active reviewers consume Talent Team Admin Seats in your subscription.
+          <p className="text-xs sm:text-sm text-slate-500 mt-1 max-w-2xl">
+            Authorized company employees who verify candidate interviews and resolve AI proctoring flags. Active seats sync live with your Subscription page.
           </p>
         </div>
 
-        {/* Action Buttons */}
         <div className="flex flex-wrap items-center gap-3">
           <button
             onClick={() => setIsCsvModalOpen(true)}
-            className="px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-bold transition-all flex items-center gap-2 shadow-xs cursor-pointer active:scale-95"
+            className="px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-bold flex items-center gap-2 shadow-xs cursor-pointer"
           >
             <Icon icon="solar:file-text-bold" className="w-4 h-4 text-slate-500" />
             <span>Batch Invite (CSV)</span>
           </button>
 
           <button
-            onClick={openAddModal}
-            className="px-5 py-2.5 rounded-xl bg-[#1646E5] hover:bg-[#1238BE] text-white text-xs font-bold transition-all flex items-center gap-2 shadow-md shadow-blue-600/20 cursor-pointer active:scale-95"
+            onClick={() => {
+              setEditingEmployee(null);
+              setIsSingleModalOpen(true);
+            }}
+            className="px-5 py-2.5 rounded-xl bg-[#1646E5] hover:bg-[#1238BE] text-white text-xs font-bold flex items-center gap-2 shadow-md cursor-pointer"
           >
             <Icon icon="solar:user-plus-bold" className="w-4 h-4 text-[#FF5412]" />
             <span>Add Reviewer Employee</span>
@@ -201,182 +241,106 @@ export default function UserView() {
         </div>
       </div>
 
-      {/* 4 Summary Metric Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-        
-        {/* Card 1: Subscription Seats */}
+      {error && (
+        <div className="p-4 rounded-2xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold flex items-center gap-2">
+          <Icon icon="solar:danger-circle-bold" className="w-4 h-4 shrink-0" />
+          <span>{error}</span>
+        </div>
+      )}
+
+      {/* Summary Metrics */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
         <div className="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-xs space-y-3">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-slate-500">Talent Team Admin Seats</span>
-            <span className={`text-[11px] font-bold px-2 py-0.5 rounded-md ${
-              seatsPercentage > 90 ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700'
-            }`}>
-              {TOTAL_SUBSCRIPTION_SEATS - activeCount} seats left
+            <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700">
+              {Math.max(0, maxSeats - activeCount)} seats left
             </span>
           </div>
-
           <div className="flex items-baseline gap-2">
             <span className="text-3xl font-black text-[#1646E5]">{activeCount}</span>
-            <span className="text-xs text-slate-400 font-bold">/ {TOTAL_SUBSCRIPTION_SEATS} Seats Subscribed</span>
+            <span className="text-xs text-slate-400 font-bold">/ {maxSeats} Subscribed</span>
           </div>
-
-          {/* Progress Bar */}
           <div className="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
             <div
-              className="bg-[#1646E5] h-2 rounded-full transition-all duration-500"
+              className="bg-[#1646E5] h-2 rounded-full transition-all"
               style={{ width: `${Math.min(seatsPercentage, 100)}%` }}
             />
           </div>
-
-          <div className="flex items-center justify-between text-[11px] text-slate-400">
-            <span>{seatsPercentage}% quota utilized</span>
-            <Link href="/company/subscription" className="text-[#1646E5] font-bold hover:underline">
-              Manage in Plan
-            </Link>
-          </div>
         </div>
 
-        {/* Card 2: AI Model Flags Assisted */}
-        <div className="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-xs space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-500">AI Model Flags Assisted</span>
-            <span className="w-7 h-7 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center">
-              <Icon icon="solar:shield-warning-bold" className="w-4 h-4" />
-            </span>
-          </div>
-
-          <div className="flex items-baseline gap-2">
-            <span className="text-3xl font-black text-slate-900">{totalFlagsAssisted}</span>
-            <span className="text-xs text-emerald-600 font-bold">Human Verified</span>
-          </div>
-
-          <p className="text-[11px] text-slate-400">
-            Proctoring & acoustic anomalies resolved by team reviewers.
-          </p>
+        <div className="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-xs space-y-2">
+          <span className="text-xs font-bold text-slate-500">AI Model Flags Assisted</span>
+          <p className="text-3xl font-black text-slate-900">{totalFlagsAssisted}</p>
+          <p className="text-[11px] text-slate-400">Proctoring anomalies reviewed by team</p>
         </div>
 
-        {/* Card 3: Interviews Certified */}
-        <div className="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-xs space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-500">Interviews Certified</span>
-            <span className="w-7 h-7 rounded-lg bg-blue-50 text-[#1646E5] flex items-center justify-center">
-              <Icon icon="solar:diploma-verified-bold" className="w-4 h-4" />
-            </span>
-          </div>
-
-          <div className="flex items-baseline gap-2">
-            <span className="text-3xl font-black text-slate-900">{totalVerifiedInterviews.toLocaleString()}</span>
-            <span className="text-xs text-slate-400 font-bold">Scorecards Approved</span>
-          </div>
-
-          <p className="text-[11px] text-slate-400">
-            Calibrated against rubrics and routed to ATS.
-          </p>
+        <div className="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-xs space-y-2">
+          <span className="text-xs font-bold text-slate-500">Interviews Certified</span>
+          <p className="text-3xl font-black text-slate-900">{totalVerifiedInterviews}</p>
+          <p className="text-[11px] text-slate-400">Scorecards approved & synchronized</p>
         </div>
-
-        {/* Card 4: Review Capacity */}
-        <div className="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-xs space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-500">Average Resolution Time</span>
-            <span className="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
-              <Icon icon="solar:stopwatch-bold" className="w-4 h-4" />
-            </span>
-          </div>
-
-          <div className="flex items-baseline gap-2">
-            <span className="text-3xl font-black text-slate-900">3.8</span>
-            <span className="text-xs text-slate-500 font-bold">minutes / flag</span>
-          </div>
-
-          <p className="text-[11px] text-slate-400">
-            Fast human-in-the-loop audit turnarounds.
-          </p>
-        </div>
-
       </div>
 
-      {/* Control Bar: Tabs, Search, Filter, Bulk Actions */}
+      {/* Controls */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs">
-        
-        {/* Left: Tab Switcher (Active vs Archived) */}
         <div className="flex items-center gap-2 p-1 bg-slate-100 rounded-xl w-fit">
           <button
             onClick={() => setActiveTab('active')}
-            className={`px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-2 ${
-              activeTab === 'active'
-                ? 'bg-white text-slate-900 shadow-xs'
-                : 'text-slate-500 hover:text-slate-900'
+            className={`px-4 py-2 rounded-lg text-xs font-bold cursor-pointer flex items-center gap-2 ${
+              activeTab === 'active' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500'
             }`}
           >
             <span>Active Reviewers</span>
-            <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-[#1646E5]">
+            <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-blue-50 text-[#1646E5]">
               {activeCount}
             </span>
           </button>
-
           <button
             onClick={() => setActiveTab('archived')}
-            className={`px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-2 ${
-              activeTab === 'archived'
-                ? 'bg-white text-slate-900 shadow-xs'
-                : 'text-slate-500 hover:text-slate-900'
+            className={`px-4 py-2 rounded-lg text-xs font-bold cursor-pointer flex items-center gap-2 ${
+              activeTab === 'archived' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500'
             }`}
           >
-            <span>Archived / Disabled</span>
-            <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-200 text-slate-600">
+            <span>Archived</span>
+            <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-slate-200 text-slate-600">
               {archivedCount}
             </span>
           </button>
         </div>
 
-        {/* Right: Search + Role Filter + Bulk Delete */}
         <div className="flex flex-wrap items-center gap-3">
-          
-          {/* Search Input */}
-          <div className="relative min-w-[240px] sm:w-64">
-            <Icon
-              icon="solar:magnifer-linear"
-              className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"
-            />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search name, ID, email..."
-              className="w-full pl-9 pr-3.5 py-2 rounded-xl border border-slate-200 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#1646E5] focus:border-transparent transition-all"
-            />
-          </div>
-
-          {/* Role Filter */}
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search reviewer name, ID, email..."
+            className="px-3.5 py-2 rounded-xl border border-slate-200 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#1646E5]"
+          />
           <select
             value={roleFilter}
             onChange={(e) => setRoleFilter(e.target.value)}
-            className="px-3 py-2 rounded-xl border border-slate-200 text-xs text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-[#1646E5] cursor-pointer"
+            className="px-3 py-2 rounded-xl border border-slate-200 text-xs text-slate-700 bg-white cursor-pointer"
           >
-            <option value="All">All Verification Roles</option>
+            <option value="All">All Roles</option>
             {EMPLOYEE_ROLES.map((r) => (
               <option key={r} value={r}>
                 {r}
               </option>
             ))}
           </select>
-
-          {/* Delete Selected Button */}
           {selectedIds.length > 0 && (
             <button
               onClick={handleDeleteSelected}
-              className="px-3.5 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer border border-red-200 shadow-xs"
+              className="px-3.5 py-2 rounded-xl bg-red-50 text-red-600 text-xs font-bold border border-red-200 cursor-pointer"
             >
-              <Icon icon="solar:trash-bin-trash-bold" className="w-3.5 h-3.5" />
-              <span>Delete Selected ({selectedIds.length})</span>
+              Delete Selected ({selectedIds.length})
             </button>
           )}
-
         </div>
-
       </div>
 
-      {/* Main Table: Desktop View */}
+      {/* Desktop Table */}
       <div className="hidden md:block rounded-2xl bg-white border border-slate-200/80 shadow-xs overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
@@ -390,238 +354,167 @@ export default function UserView() {
                       selectedIds.length === filteredEmployees.length
                     }
                     onChange={handleSelectAll}
-                    className="rounded text-[#1646E5] focus:ring-[#1646E5]"
+                    className="rounded text-[#1646E5]"
                   />
                 </th>
                 <th className="px-5 py-3.5">Reviewer Employee</th>
                 <th className="px-5 py-3.5">Employee ID</th>
-                <th className="px-5 py-3.5">Role & Focus</th>
-                <th className="px-5 py-3.5">Assigned AI Verification</th>
+                <th className="px-5 py-3.5">Role & Dept</th>
+                <th className="px-5 py-3.5">Permissions</th>
                 <th className="px-5 py-3.5 text-center">Flags Assisted</th>
                 <th className="px-5 py-3.5">Status</th>
                 <th className="px-5 py-3.5 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-slate-700 font-medium">
-              {filteredEmployees.length === 0 ? (
+              {loading ? (
                 <tr>
                   <td colSpan={8} className="px-6 py-12 text-center text-slate-400">
-                    <Icon icon="solar:user-block-rounded-linear" className="w-8 h-8 mx-auto mb-2 text-slate-300" />
-                    <p className="font-bold text-slate-600 text-sm">No reviewers found</p>
-                    <p className="text-xs text-slate-400 mt-1">Try adjusting your search query or filter settings.</p>
+                    Loading company reviewers from PostgreSQL...
+                  </td>
+                </tr>
+              ) : filteredEmployees.length === 0 ? (
+                <tr>
+                  <td colSpan={8} className="px-6 py-12 text-center text-slate-400">
+                    <p className="font-bold text-slate-600 text-sm">No reviewers assigned yet</p>
+                    <p className="text-xs text-slate-400 mt-1">
+                      Click &quot;Add Reviewer Employee&quot; to allocate a Talent Team Admin Seat.
+                    </p>
                   </td>
                 </tr>
               ) : (
-                filteredEmployees.map((emp) => {
-                  const isChecked = selectedIds.includes(emp.id);
-                  return (
-                    <tr
-                      key={emp.id}
-                      className={`hover:bg-slate-50/70 transition-colors ${
-                        isChecked ? 'bg-blue-50/40' : ''
-                      }`}
-                    >
-                      {/* Checkbox */}
-                      <td className="px-5 py-4">
-                        <input
-                          type="checkbox"
-                          checked={isChecked}
-                          onChange={() => handleSelectRow(emp.id)}
-                          className="rounded text-[#1646E5] focus:ring-[#1646E5]"
+                filteredEmployees.map((emp) => (
+                  <tr key={emp.id} className="hover:bg-slate-50/70 transition-colors">
+                    <td className="px-5 py-4">
+                      <input
+                        type="checkbox"
+                        checked={selectedIds.includes(emp.id)}
+                        onChange={() => handleSelectRow(emp.id)}
+                        className="rounded text-[#1646E5]"
+                      />
+                    </td>
+                    <td className="px-5 py-4">
+                      <div className="flex items-center gap-3">
+                        <Image
+                          src={emp.profileImage || '/company-profile/company-avatar-1.svg'}
+                          alt={`${emp.firstName} ${emp.lastName}`}
+                          width={36}
+                          height={36}
+                          className="w-9 h-9 rounded-full object-cover border border-slate-200"
                         />
-                      </td>
-
-                      {/* Name + Avatar + Dept */}
-                      <td className="px-5 py-4">
-                        <div className="flex items-center gap-3">
-                          <Image
-                            src={emp.profileImage || '/company-profile/company-avatar-1.svg'}
-                            alt={`${emp.firstName} ${emp.lastName}`}
-                            width={36}
-                            height={36}
-                            className="w-9 h-9 rounded-full object-cover border border-slate-200 shrink-0"
-                          />
-                          <div className="min-w-0">
-                            <p className="font-bold text-slate-900 truncate">
-                              {emp.firstName} {emp.lastName}
-                            </p>
-                            <p className="text-[11px] text-slate-400 truncate">
-                              {emp.email} • {emp.department}
-                            </p>
-                          </div>
+                        <div>
+                          <p className="font-bold text-slate-900">
+                            {emp.firstName} {emp.lastName}
+                          </p>
+                          <p className="text-[11px] text-slate-400">{emp.email}</p>
                         </div>
-                      </td>
-
-                      {/* Employee ID */}
-                      <td className="px-5 py-4 font-mono font-bold text-[#1646E5]">
-                        {emp.id}
-                      </td>
-
-                      {/* Role & Verification Focus */}
-                      <td className="px-5 py-4">
-                        <p className="font-semibold text-slate-800">{emp.role}</p>
-                        <p className="text-[11px] text-slate-400">{emp.phone}</p>
-                      </td>
-
-                      {/* Capabilities */}
-                      <td className="px-5 py-4">
-                        <div className="flex flex-wrap gap-1.5">
-                          {emp.canResolveFlags && (
-                            <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
-                              Flag Resolver
-                            </span>
-                          )}
-                          {emp.canCertifyScorecards && (
-                            <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-blue-50 text-[#1646E5] border border-blue-200">
-                              Scorecard Certifier
-                            </span>
-                          )}
-                        </div>
-                      </td>
-
-                      {/* Flags Assisted */}
-                      <td className="px-5 py-4 text-center">
-                        <span className="inline-flex items-center gap-1 font-bold text-slate-900 bg-slate-50 px-2.5 py-1 rounded-lg border border-slate-200/80">
-                          <Icon icon="solar:shield-warning-bold" className="w-3.5 h-3.5 text-amber-500" />
-                          <span>{emp.flagsAssisted || 0}</span>
-                        </span>
-                      </td>
-
-                      {/* Status */}
-                      <td className="px-5 py-4">
+                      </div>
+                    </td>
+                    <td className="px-5 py-4 font-mono font-bold text-[#1646E5]">
+                      {emp.employeeCode || emp.id}
+                    </td>
+                    <td className="px-5 py-4">
+                      <p className="font-semibold text-slate-800">{emp.role}</p>
+                      <p className="text-[11px] text-slate-400">{emp.department}</p>
+                    </td>
+                    <td className="px-5 py-4">
+                      <div className="flex flex-wrap gap-1.5">
+                        {emp.canResolveFlags && (
+                          <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
+                            Flag Resolver
+                          </span>
+                        )}
+                        {emp.canCertifyScorecards && (
+                          <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-blue-50 text-[#1646E5] border border-blue-200">
+                            Certifier
+                          </span>
+                        )}
+                      </div>
+                    </td>
+                    <td className="px-5 py-4 text-center font-bold text-slate-900">
+                      {emp.flagsAssisted || 0}
+                    </td>
+                    <td className="px-5 py-4">
+                      <button
+                        onClick={() => handleToggleArchive(emp)}
+                        className={`px-2.5 py-1 rounded-full text-[10px] font-bold cursor-pointer ${
+                          emp.status === 'active'
+                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                            : 'bg-slate-100 text-slate-600 border border-slate-200'
+                        }`}
+                      >
+                        {emp.status === 'active' ? 'Active Seat' : 'Archived'}
+                      </button>
+                    </td>
+                    <td className="px-5 py-4 text-right">
+                      <div className="flex items-center justify-end gap-1.5">
                         <button
-                          onClick={() => handleToggleArchive(emp.id)}
-                          className={`px-2.5 py-1 rounded-full text-[10px] font-bold cursor-pointer transition-all ${
-                            emp.status === 'active'
-                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100'
-                              : 'bg-slate-100 text-slate-600 border border-slate-200 hover:bg-slate-200'
-                          }`}
-                          title="Click to toggle active / archived status"
+                          onClick={() => {
+                            setEditingEmployee(emp);
+                            setIsSingleModalOpen(true);
+                          }}
+                          className="w-8 h-8 rounded-lg hover:bg-slate-100 text-slate-500 hover:text-[#1646E5] flex items-center justify-center cursor-pointer"
                         >
-                          {emp.status === 'active' ? 'Active Seat' : 'Archived / Disabled'}
+                          <Icon icon="solar:pen-new-square-linear" className="w-4 h-4" />
                         </button>
-                      </td>
-
-                      {/* Action Icons */}
-                      <td className="px-5 py-4 text-right">
-                        <div className="flex items-center justify-end gap-1.5">
-                          <button
-                            onClick={() => openEditModal(emp)}
-                            className="w-8 h-8 rounded-lg hover:bg-slate-100 text-slate-500 hover:text-[#1646E5] flex items-center justify-center transition-colors cursor-pointer"
-                            title="Edit Reviewer Profile"
-                          >
-                            <Icon icon="solar:pen-new-square-linear" className="w-4 h-4" />
-                          </button>
-
-                          <button
-                            onClick={() => handleToggleArchive(emp.id)}
-                            className="w-8 h-8 rounded-lg hover:bg-slate-100 text-slate-500 hover:text-amber-600 flex items-center justify-center transition-colors cursor-pointer"
-                            title={emp.status === 'active' ? 'Archive Reviewer' : 'Restore to Active'}
-                          >
-                            <Icon
-                              icon={
-                                emp.status === 'active'
-                                  ? 'solar:archive-linear'
-                                  : 'solar:restart-linear'
-                              }
-                              className="w-4 h-4"
-                            />
-                          </button>
-
-                          <button
-                            onClick={() => handleDeleteEmployee(emp.id)}
-                            className="w-8 h-8 rounded-lg hover:bg-red-50 text-slate-400 hover:text-red-600 flex items-center justify-center transition-colors cursor-pointer"
-                            title="Delete Employee"
-                          >
-                            <Icon icon="solar:trash-bin-trash-linear" className="w-4 h-4" />
-                          </button>
-                        </div>
-                      </td>
-
-                    </tr>
-                  );
-                })
+                        <button
+                          onClick={() => handleDeleteEmployee(emp.id)}
+                          className="w-8 h-8 rounded-lg hover:bg-red-50 text-slate-400 hover:text-red-600 flex items-center justify-center cursor-pointer"
+                        >
+                          <Icon icon="solar:trash-bin-trash-linear" className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))
               )}
             </tbody>
           </table>
         </div>
       </div>
 
-      {/* Mobile View: Responsive Cards Matching Spec [ID, First+Last Name, Role, Action Icons] */}
+      {/* Mobile Cards */}
       <div className="block md:hidden space-y-3">
-        {filteredEmployees.length === 0 ? (
-          <div className="p-8 text-center bg-white rounded-2xl border border-slate-200 text-slate-400">
-            <p className="font-bold text-slate-600">No reviewers found</p>
-          </div>
-        ) : (
-          filteredEmployees.map((emp) => (
-            <div
-              key={emp.id}
-              className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-xs space-y-3"
-            >
-              <div className="flex items-start justify-between">
-                <div className="flex items-center gap-3">
-                  <Image
-                    src={emp.profileImage || '/company-profile/company-avatar-1.svg'}
-                    alt={emp.firstName}
-                    width={36}
-                    height={36}
-                    className="w-9 h-9 rounded-full object-cover border border-slate-200"
-                  />
-                  <div>
-                    <h4 className="text-sm font-bold text-slate-900">
-                      {emp.firstName} {emp.lastName}
-                    </h4>
-                    <p className="font-mono text-[11px] font-bold text-[#1646E5]">{emp.id}</p>
-                  </div>
-                </div>
-
-                <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                  emp.status === 'active'
-                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                    : 'bg-slate-100 text-slate-600'
-                }`}>
-                  {emp.status}
-                </span>
-              </div>
-
-              <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs">
-                <div>
-                  <span className="font-semibold text-slate-800">{emp.role}</span>
-                  <p className="text-[10px] text-slate-400">{emp.flagsAssisted || 0} flags assisted</p>
-                </div>
-
-                <div className="flex items-center gap-1">
-                  <button
-                    onClick={() => openEditModal(emp)}
-                    className="w-8 h-8 rounded-lg bg-slate-50 text-slate-600 flex items-center justify-center"
-                  >
-                    <Icon icon="solar:pen-new-square-linear" className="w-4 h-4" />
-                  </button>
-                  <button
-                    onClick={() => handleToggleArchive(emp.id)}
-                    className="w-8 h-8 rounded-lg bg-slate-50 text-slate-600 flex items-center justify-center"
-                  >
-                    <Icon icon="solar:archive-linear" className="w-4 h-4" />
-                  </button>
-                  <button
-                    onClick={() => handleDeleteEmployee(emp.id)}
-                    className="w-8 h-8 rounded-lg bg-red-50 text-red-600 flex items-center justify-center"
-                  >
-                    <Icon icon="solar:trash-bin-trash-linear" className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
+        {filteredEmployees.map((emp) => (
+          <div
+            key={emp.id}
+            className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-xs flex items-center justify-between gap-3"
+          >
+            <div>
+              <p className="font-mono text-[11px] font-bold text-[#1646E5]">
+                {emp.employeeCode || emp.id}
+              </p>
+              <p className="text-sm font-bold text-slate-900">
+                {emp.firstName} {emp.lastName}
+              </p>
+              <p className="text-xs text-slate-500">{emp.role}</p>
             </div>
-          ))
-        )}
+            <div className="flex items-center gap-1">
+              <button
+                onClick={() => {
+                  setEditingEmployee(emp);
+                  setIsSingleModalOpen(true);
+                }}
+                className="w-8 h-8 rounded-lg bg-slate-50 text-slate-600 flex items-center justify-center"
+              >
+                <Icon icon="solar:pen-new-square-linear" className="w-4 h-4" />
+              </button>
+              <button
+                onClick={() => handleDeleteEmployee(emp.id)}
+                className="w-8 h-8 rounded-lg bg-red-50 text-red-600 flex items-center justify-center"
+              >
+                <Icon icon="solar:trash-bin-trash-linear" className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        ))}
       </div>
 
-      {/* Single Add / Edit Modal */}
       <UserModal
         isOpen={isSingleModalOpen}
         editingEmployee={editingEmployee}
         activeSeatsCount={activeCount}
+        maxSeats={maxSeats}
         onClose={() => {
           setIsSingleModalOpen(false);
           setEditingEmployee(null);
@@ -629,14 +522,13 @@ export default function UserView() {
         onSave={handleSaveEmployee}
       />
 
-      {/* Batch CSV Modal */}
       <UserCsvModal
         isOpen={isCsvModalOpen}
         activeSeatsCount={activeCount}
+        maxSeats={maxSeats}
         onClose={() => setIsCsvModalOpen(false)}
         onImport={handleBatchImport}
       />
-
     </div>
   );
 }

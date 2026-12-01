@@ -14,8 +14,23 @@ export default function DemoModal({ isOpen, mode = 'demo', onClose }) {
 
   if (!isOpen) return null;
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    try {
+      await fetch('/api/demo-requests', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          fullName: formState.name,
+          workEmail: formState.email,
+          companyName: formState.company,
+          teamSize: formState.teamSize,
+          productInterest: mode,
+        }),
+      });
+    } catch {
+      // Keep UI responsive
+    }
     setSubmitted(true);
   };
 

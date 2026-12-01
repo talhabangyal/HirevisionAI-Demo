@@ -1,62 +1,70 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import Image from 'next/image';
 import { Icon } from '@iconify/react';
 import CandidateModal from './CandidateModal';
 import CandidateCsvModal from './CandidateCsvModal';
-import { INITIAL_CANDIDATES, getStoredCandidates, saveStoredCandidates } from './candidateUtils';
+import { formatDateTime } from './candidateUtils';
 
 export default function CandidateView() {
-  const [candidates, setCandidates] = useState(INITIAL_CANDIDATES);
+  const [candidates, setCandidates] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [selectedIds, setSelectedIds] = useState([]);
   const [activeTab, setActiveTab] = useState('active'); // 'active' | 'archived'
   const [searchQuery, setSearchQuery] = useState('');
   const [positionFilter, setPositionFilter] = useState('All');
 
-  useEffect(() => {
-    setCandidates(getStoredCandidates());
-
-    const handleUpdate = (e) => {
-      if (e?.detail?.candidates) {
-        setCandidates(e.detail.candidates);
-      }
-    };
-    window.addEventListener('hv_candidates_updated', handleUpdate);
-    return () => window.removeEventListener('hv_candidates_updated', handleUpdate);
-  }, []);
-
-  // Modals state
   const [isSingleModalOpen, setIsSingleModalOpen] = useState(false);
   const [isCsvModalOpen, setIsCsvModalOpen] = useState(false);
   const [editingCandidate, setEditingCandidate] = useState(null);
 
-  // Filter candidates by tab, search, and position
-  const filteredCandidates = candidates.filter((c) => {
-    // Tab filter
-    if (activeTab === 'active' && c.status !== 'active') return false;
-    if (activeTab === 'archived' && c.status !== 'archived') return false;
+  const loadCandidates = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const res = await fetch('/api/company/candidates');
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || 'Please sign in with a Company account to view candidates.');
+        setCandidates([]);
+      } else {
+        setCandidates(data.candidates || []);
+      }
+    } catch {
+      setError('Failed to reach database API.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
-    // Position filter
+  useEffect(() => {
+    loadCandidates();
+  }, [loadCandidates]);
+
+  const filteredCandidates = candidates.filter((c) => {
+    if (activeTab === 'active' && c.status !== 'active') return false;
+    if (activeTab === 'archived' && c.status === 'active') return false;
     if (positionFilter !== 'All' && c.position !== positionFilter) return false;
 
-    // Search query filter
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
       const fullName = `${c.firstName} ${c.lastName}`.toLowerCase();
-      const email = c.email.toLowerCase();
-      const id = c.id.toLowerCase();
-      const pos = c.position.toLowerCase();
-      return fullName.includes(q) || email.includes(q) || id.includes(q) || pos.includes(q);
+      const code = (c.candidateCode || c.id || '').toLowerCase();
+      return (
+        fullName.includes(q) ||
+        c.email.toLowerCase().includes(q) ||
+        code.includes(q) ||
+        c.position.toLowerCase().includes(q)
+      );
     }
-
     return true;
   });
 
   const activeCount = candidates.filter((c) => c.status === 'active').length;
-  const archivedCount = candidates.filter((c) => c.status === 'archived').length;
+  const archivedCount = candidates.filter((c) => c.status !== 'active').length;
 
-  // Selection handlers
   const handleSelectAll = (e) => {
     if (e.target.checked) {
       setSelectedIds(filteredCandidates.map((c) => c.id));
@@ -71,187 +79,201 @@ export default function CandidateView() {
     );
   };
 
-  // Delete single candidate
-  const handleDeleteCandidate = (id) => {
-    if (confirm('Are you sure you want to delete this candidate profile?')) {
-      const next = candidates.filter((c) => c.id !== id);
-      setCandidates(next);
-      saveStoredCandidates(next);
-      setSelectedIds((prev) => prev.filter((item) => item !== id));
+  const handleDeleteCandidate = async (id) => {
+    if (!confirm('Are you sure you want to permanently delete this candidate profile?')) return;
+    try {
+      const res = await fetch(`/api/company/candidates/${id}`, { method: 'DELETE' });
+      if (res.ok) {
+        setCandidates((prev) => prev.filter((c) => c.id !== id));
+        setSelectedIds((prev) => prev.filter((item) => item !== id));
+      }
+    } catch {
+      setError('Failed to delete candidate.');
     }
   };
 
-  // Delete all selected
-  const handleDeleteSelected = () => {
+  const handleDeleteSelected = async () => {
     if (selectedIds.length === 0) return;
-    if (confirm(`Are you sure you want to delete all (${selectedIds.length}) selected candidate profiles?`)) {
-      const next = candidates.filter((c) => !selectedIds.includes(c.id));
-      setCandidates(next);
-      saveStoredCandidates(next);
-      setSelectedIds([]);
+    if (!confirm(`Delete all (${selectedIds.length}) selected candidate profiles?`)) return;
+    try {
+      const res = await fetch('/api/company/candidates', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids: selectedIds }),
+      });
+      if (res.ok) {
+        setCandidates((prev) => prev.filter((c) => !selectedIds.includes(c.id)));
+        setSelectedIds([]);
+      }
+    } catch {
+      setError('Failed to delete selected candidates.');
     }
   };
 
-  // Toggle archive/active status
-  const handleToggleArchive = (id) => {
-    const next = candidates.map((c) =>
-      c.id === id
-        ? { ...c, status: c.status === 'active' ? 'archived' : 'active' }
-        : c
-    );
-    setCandidates(next);
-    saveStoredCandidates(next);
-  };
-
-  // Save new or updated candidate
-  const handleSaveCandidate = (candidateData) => {
-    let next;
-    if (editingCandidate) {
-      next = candidates.map((c) => (c.id === editingCandidate.id ? candidateData : c));
-      setEditingCandidate(null);
-    } else {
-      next = [candidateData, ...candidates];
+  const handleToggleArchive = async (candidate) => {
+    const nextStatus = candidate.status === 'active' ? 'ARCHIVED' : 'ACTIVE';
+    try {
+      const res = await fetch(`/api/company/candidates/${candidate.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      const data = await res.json();
+      if (res.ok && data.candidate) {
+        setCandidates((prev) =>
+          prev.map((c) => (c.id === candidate.id ? data.candidate : c))
+        );
+      }
+    } catch {
+      setError('Failed to update candidate status.');
     }
-    setCandidates(next);
-    saveStoredCandidates(next);
   };
 
-  // Batch CSV import
-  const handleBatchImport = (newCandidates) => {
-    const next = [...newCandidates, ...candidates];
-    setCandidates(next);
-    saveStoredCandidates(next);
+  const handleSaveCandidate = async (candidateData) => {
+    setError('');
+    try {
+      if (editingCandidate) {
+        const res = await fetch(`/api/company/candidates/${editingCandidate.id}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(candidateData),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          setError(data.error || 'Failed to update candidate.');
+          return;
+        }
+        setCandidates((prev) =>
+          prev.map((c) => (c.id === editingCandidate.id ? data.candidate : c))
+        );
+        setEditingCandidate(null);
+      } else {
+        const res = await fetch('/api/company/candidates', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            ...candidateData,
+            candidateCode: candidateData.id,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          setError(data.error || 'Failed to create candidate.');
+          return;
+        }
+        if (data.candidate) {
+          setCandidates((prev) => [data.candidate, ...prev]);
+        }
+      }
+      setIsSingleModalOpen(false);
+    } catch {
+      setError('Database request failed.');
+    }
   };
 
-  const openEditModal = (candidate) => {
-    setEditingCandidate(candidate);
-    setIsSingleModalOpen(true);
-  };
-
-  const openCreateModal = () => {
-    setEditingCandidate(null);
-    setIsSingleModalOpen(true);
+  const handleBatchImport = async (newCandidates) => {
+    setError('');
+    try {
+      const res = await fetch('/api/company/candidates', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          candidates: newCandidates.map((c) => ({ ...c, candidateCode: c.id })),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || 'CSV import failed.');
+        return;
+      }
+      if (Array.isArray(data.candidates)) {
+        setCandidates((prev) => [...data.candidates, ...prev]);
+      }
+    } catch {
+      setError('CSV import failed.');
+    }
   };
 
   return (
     <div className="space-y-6">
-      
-      {/* Top Header & Action Controls */}
+      {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <p className="text-xs sm:text-[13px] font-medium text-slate-500">
-            Candidate Management & Assessment Pool
+            Company-Linked Candidate Pool (PostgreSQL)
           </p>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight mt-0.5">
             Candidates Directory
           </h1>
         </div>
 
-        {/* Action Buttons: Add Single, Upload CSV, and Disabled API fetch */}
         <div className="flex flex-wrap items-center gap-2.5">
-          {/* Add Single Candidate */}
           <button
-            onClick={openCreateModal}
+            onClick={() => {
+              setEditingCandidate(null);
+              setIsSingleModalOpen(true);
+            }}
             className="px-4 py-2.5 rounded-xl bg-[#1646E5] hover:bg-[#1238BE] text-white text-xs font-semibold flex items-center gap-2 shadow-xs transition-all active:scale-95 cursor-pointer"
           >
             <Icon icon="solar:user-plus-bold" className="w-4 h-4" />
             <span>Add Single Candidate</span>
           </button>
 
-          {/* Upload CSV */}
           <button
             onClick={() => setIsCsvModalOpen(true)}
-            className="px-4 py-2.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-semibold flex items-center gap-2 shadow-2xs transition-all cursor-pointer"
+            className="px-4 py-2.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center gap-2 shadow-xs transition-all cursor-pointer"
           >
-            <Icon icon="solar:upload-track-2-linear" className="w-4 h-4 text-slate-500" />
+            <Icon icon="solar:file-text-bold" className="w-4 h-4 text-[#1646E5]" />
             <span>Upload CSV</span>
           </button>
 
-          {/* Fetch from API (Disabled Temporarily as requested) */}
           <button
             disabled
-            title="API Synchronization is temporarily disabled for maintenance"
-            className="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-400 border border-slate-200/80 text-xs font-semibold flex items-center gap-2 cursor-not-allowed opacity-75"
+            className="px-4 py-2.5 rounded-xl bg-slate-100 border border-slate-200 text-slate-400 text-xs font-semibold flex items-center gap-2 cursor-not-allowed"
+            title="External ATS API sync is temporarily disabled"
           >
-            <Icon icon="solar:cloud-download-linear" className="w-4 h-4" />
-            <span>Fetch from API</span>
-            <span className="text-[10px] bg-slate-200 text-slate-600 px-1.5 py-0.2 rounded font-medium ml-0.5">
-              Disabled
-            </span>
+            <Icon icon="solar:cloud-download-bold" className="w-4 h-4" />
+            <span>Fetch from API (Coming Soon)</span>
           </button>
         </div>
       </div>
 
-      {/* Tabs & Search Filter Bar */}
-      <div className="bg-white rounded-3xl p-4 sm:p-6 border border-slate-200/80 shadow-[0_10px_30px_rgba(15,23,42,0.03)] space-y-4">
-        
-        {/* Row 1: Active vs Archived Tabs + Selection Delete Button */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-4">
-          
-          {/* Tabs */}
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => {
-                setActiveTab('active');
-                setSelectedIds([]);
-              }}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 ${
-                activeTab === 'active'
-                  ? 'bg-slate-900 text-white shadow-xs'
-                  : 'bg-slate-100 text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
-              }`}
-            >
-              <span>Active Candidates</span>
-              <span className={`px-2 py-0.5 rounded-full text-[10px] ${
-                activeTab === 'active' ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-700'
-              }`}>
-                {activeCount}
-              </span>
-            </button>
+      {error && (
+        <div className="p-4 rounded-2xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold flex items-center gap-2">
+          <Icon icon="solar:danger-circle-bold" className="w-4 h-4 shrink-0" />
+          <span>{error}</span>
+        </div>
+      )}
 
-            {/* Archive Option where all disabled profiles show */}
-            <button
-              onClick={() => {
-                setActiveTab('archived');
-                setSelectedIds([]);
-              }}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 ${
-                activeTab === 'archived'
-                  ? 'bg-slate-900 text-white shadow-xs'
-                  : 'bg-slate-100 text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
-              }`}
-            >
-              <span>Archived / Disabled</span>
-              <span className={`px-2 py-0.5 rounded-full text-[10px] ${
-                activeTab === 'archived' ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-700'
-              }`}>
-                {archivedCount}
-              </span>
-            </button>
-          </div>
-
-          {/* Bulk Selection Delete Option */}
-          {selectedIds.length > 0 && (
-            <div className="flex items-center gap-3">
-              <span className="text-xs text-slate-500 font-semibold">
-                {selectedIds.length} candidate{selectedIds.length > 1 ? 's' : ''} selected
-              </span>
-              <button
-                onClick={handleDeleteSelected}
-                className="px-3.5 py-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-semibold flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer"
-              >
-                <Icon icon="solar:trash-bin-trash-bold" className="w-3.5 h-3.5" />
-                <span>Delete Selected ({selectedIds.length})</span>
-              </button>
-            </div>
-          )}
+      {/* Filter Bar */}
+      <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="flex items-center gap-2 p-1 bg-slate-100 rounded-xl w-fit">
+          <button
+            onClick={() => setActiveTab('active')}
+            className={`px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-2 ${
+              activeTab === 'active' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500'
+            }`}
+          >
+            <span>Active Candidates</span>
+            <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-blue-50 text-[#1646E5]">
+              {activeCount}
+            </span>
+          </button>
+          <button
+            onClick={() => setActiveTab('archived')}
+            className={`px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-2 ${
+              activeTab === 'archived' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500'
+            }`}
+          >
+            <span>Archived / Disabled</span>
+            <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-slate-200 text-slate-600">
+              {archivedCount}
+            </span>
+          </button>
         </div>
 
-        {/* Row 2: Search Input & Role Filters */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-          
-          {/* Search Box */}
-          <div className="relative flex-1 max-w-md">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="relative min-w-[220px] sm:w-64">
             <Icon
               icon="solar:magnifer-linear"
               className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"
@@ -260,263 +282,218 @@ export default function CandidateView() {
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search by candidate name, email, or ID..."
-              className="w-full bg-[#F3F6FB] text-xs text-slate-900 placeholder-slate-400 pl-9 pr-4 py-2.5 rounded-xl border border-slate-200/70 focus:outline-none focus:border-[#1646E5] focus:bg-white transition-all"
+              placeholder="Search ID, name, email..."
+              className="w-full pl-9 pr-3.5 py-2 rounded-xl border border-slate-200 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#1646E5]"
             />
           </div>
 
-          {/* Position Filter Pills */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
-            {['All', 'AI Developer', 'HR', 'ML Engineer'].map((pos) => (
-              <button
-                key={pos}
-                onClick={() => setPositionFilter(pos)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
-                  positionFilter === pos
-                    ? 'bg-[#1646E5] text-white shadow-xs'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200/70'
-                }`}
-              >
-                {pos}
-              </button>
-            ))}
-          </div>
+          <select
+            value={positionFilter}
+            onChange={(e) => setPositionFilter(e.target.value)}
+            className="px-3 py-2 rounded-xl border border-slate-200 text-xs text-slate-700 bg-white cursor-pointer"
+          >
+            <option value="All">All Positions</option>
+            <option value="AI Developer">AI Developer</option>
+            <option value="ML Engineer">ML Engineer</option>
+            <option value="HR">HR</option>
+          </select>
 
-        </div>
-
-        {/* Table View: Responsive Desktop & Mobile Split */}
-        <div className="overflow-x-auto pt-2">
-          
-          {filteredCandidates.length === 0 ? (
-            <div className="text-center py-12 text-slate-500 space-y-2">
-              <Icon icon="solar:users-group-rounded-linear" className="w-10 h-10 mx-auto text-slate-300" />
-              <p className="font-semibold text-sm">No candidates found in this view</p>
-              <p className="text-xs text-slate-400">Try adjusting your search criteria or add new candidate profiles.</p>
-            </div>
-          ) : (
-            <>
-              {/* DESKTOP TABLE VIEW (Visible on md and up) */}
-              <table className="hidden md:table w-full text-left border-collapse">
-                <thead>
-                  <tr className="border-b border-slate-200 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-                    <th className="py-3 px-3 w-10">
-                      <input
-                        type="checkbox"
-                        onChange={handleSelectAll}
-                        checked={
-                          filteredCandidates.length > 0 &&
-                          selectedIds.length === filteredCandidates.length
-                        }
-                        className="rounded text-[#1646E5] focus:ring-[#1646E5]"
-                      />
-                    </th>
-                    <th className="py-3 px-3">Profile</th>
-                    <th className="py-3 px-3">Candidate ID</th>
-                    <th className="py-3 px-3">First & Last Name</th>
-                    <th className="py-3 px-3">Email Address</th>
-                    <th className="py-3 px-3">Position</th>
-                    <th className="py-3 px-3">Created Date & Time</th>
-                    <th className="py-3 px-3">Auto-Disable</th>
-                    <th className="py-3 px-3 text-right">Actions</th>
-                  </tr>
-                </thead>
-
-                <tbody className="divide-y divide-slate-100 text-xs">
-                  {filteredCandidates.map((candidate) => {
-                    const isSelected = selectedIds.includes(candidate.id);
-                    return (
-                      <tr
-                        key={candidate.id}
-                        className={`hover:bg-[#F8FAFC] transition-colors ${
-                          isSelected ? 'bg-blue-50/50' : ''
-                        }`}
-                      >
-                        {/* Checkbox */}
-                        <td className="py-3.5 px-3">
-                          <input
-                            type="checkbox"
-                            checked={isSelected}
-                            onChange={() => handleSelectRow(candidate.id)}
-                            className="rounded text-[#1646E5] focus:ring-[#1646E5]"
-                          />
-                        </td>
-
-                        {/* Profile Image (stored in public/candidate-profile) */}
-                        <td className="py-3.5 px-3">
-                          <Image
-                            src={candidate.profileImage || '/candidate-profile/default.svg'}
-                            alt={candidate.firstName}
-                            width={36}
-                            height={36}
-                            className="w-9 h-9 rounded-full object-cover border border-slate-200 bg-slate-50"
-                          />
-                        </td>
-
-                        {/* Candidate ID */}
-                        <td className="py-3.5 px-3 font-mono font-bold text-slate-900 text-[11px]">
-                          {candidate.id}
-                        </td>
-
-                        {/* First + Last Name */}
-                        <td className="py-3.5 px-3 font-bold text-slate-900 whitespace-nowrap">
-                          {candidate.firstName} {candidate.lastName}
-                        </td>
-
-                        {/* Email */}
-                        <td className="py-3.5 px-3 text-slate-600 font-medium whitespace-nowrap">
-                          {candidate.email}
-                        </td>
-
-                        {/* Position Badge */}
-                        <td className="py-3.5 px-3 whitespace-nowrap">
-                          <span
-                            className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${
-                              candidate.position === 'AI Developer'
-                                ? 'bg-blue-50 text-blue-700 border border-blue-200/60'
-                                : candidate.position === 'ML Engineer'
-                                ? 'bg-purple-50 text-purple-700 border border-purple-200/60'
-                                : 'bg-emerald-50 text-emerald-700 border border-emerald-200/60'
-                            }`}
-                          >
-                            {candidate.position}
-                          </span>
-                        </td>
-
-                        {/* Time & Date */}
-                        <td className="py-3.5 px-3 text-slate-500 font-medium whitespace-nowrap text-[11px]">
-                          {candidate.createdAt}
-                        </td>
-
-                        {/* Auto-Disable Period & Status */}
-                        <td className="py-3.5 px-3 whitespace-nowrap">
-                          <span className="text-[11px] text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md font-medium">
-                            {candidate.status === 'archived' ? 'Disabled' : candidate.autoDisablePeriod}
-                          </span>
-                        </td>
-
-                        {/* Action button icons (Edit, Delete, Archive) */}
-                        <td className="py-3.5 px-3 text-right whitespace-nowrap">
-                          <div className="flex items-center justify-end gap-1.5">
-                            {/* Edit Action */}
-                            <button
-                              onClick={() => openEditModal(candidate)}
-                              className="p-1.5 rounded-lg text-slate-500 hover:text-[#1646E5] hover:bg-blue-50 transition-colors cursor-pointer"
-                              title="Edit Candidate"
-                            >
-                              <Icon icon="solar:pen-linear" className="w-4 h-4" />
-                            </button>
-
-                            {/* Archive / Disable Toggle Action */}
-                            <button
-                              onClick={() => handleToggleArchive(candidate.id)}
-                              className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
-                                candidate.status === 'archived'
-                                  ? 'text-emerald-600 hover:bg-emerald-50'
-                                  : 'text-amber-600 hover:bg-amber-50'
-                              }`}
-                              title={candidate.status === 'archived' ? 'Reactivate Profile' : 'Disable / Archive Profile'}
-                            >
-                              <Icon
-                                icon={
-                                  candidate.status === 'archived'
-                                    ? 'solar:refresh-circle-linear'
-                                    : 'solar:pause-circle-linear'
-                                }
-                                className="w-4 h-4"
-                              />
-                            </button>
-
-                            {/* Delete Action */}
-                            <button
-                              onClick={() => handleDeleteCandidate(candidate.id)}
-                              className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors cursor-pointer"
-                              title="Delete Candidate"
-                            >
-                              <Icon icon="solar:trash-bin-trash-linear" className="w-4 h-4" />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-
-              {/* MOBILE TABLE VIEW: As requested by user:
-                  (id, first+lastname, position, action buttons icon) */}
-              <div className="block md:hidden divide-y divide-slate-100">
-                {/* Mobile Table Header */}
-                <div className="grid grid-cols-12 py-2 text-[10px] font-bold text-slate-400 uppercase tracking-wider px-2">
-                  <div className="col-span-4">ID</div>
-                  <div className="col-span-3">Name</div>
-                  <div className="col-span-3">Position</div>
-                  <div className="col-span-2 text-right">Actions</div>
-                </div>
-
-                {filteredCandidates.map((candidate) => (
-                  <div
-                    key={candidate.id}
-                    className="grid grid-cols-12 items-center py-3.5 px-2 text-xs hover:bg-slate-50 transition-colors gap-2"
-                  >
-                    {/* ID */}
-                    <div className="col-span-4 font-mono font-bold text-slate-900 text-[10px] truncate">
-                      {candidate.id}
-                    </div>
-
-                    {/* First + Last Name */}
-                    <div className="col-span-3 font-bold text-slate-900 truncate">
-                      {candidate.firstName} {candidate.lastName}
-                    </div>
-
-                    {/* Position */}
-                    <div className="col-span-3">
-                      <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-blue-50 text-blue-700 truncate block text-center">
-                        {candidate.position}
-                      </span>
-                    </div>
-
-                    {/* Action buttons icon */}
-                    <div className="col-span-2 flex items-center justify-end gap-1">
-                      <button
-                        onClick={() => openEditModal(candidate)}
-                        className="p-1 text-slate-600 hover:text-[#1646E5]"
-                        title="Edit"
-                      >
-                        <Icon icon="solar:pen-linear" className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        onClick={() => handleDeleteCandidate(candidate.id)}
-                        className="p-1 text-slate-400 hover:text-red-600"
-                        title="Delete"
-                      >
-                        <Icon icon="solar:trash-bin-trash-linear" className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </>
+          {selectedIds.length > 0 && (
+            <button
+              onClick={handleDeleteSelected}
+              className="px-3.5 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 text-xs font-bold flex items-center gap-1.5 border border-red-200 cursor-pointer"
+            >
+              <Icon icon="solar:trash-bin-trash-bold" className="w-3.5 h-3.5" />
+              <span>Delete Selected ({selectedIds.length})</span>
+            </button>
           )}
-
         </div>
-
       </div>
 
-      {/* Candidate Modal (Single Add/Edit) */}
+      {/* Desktop Table */}
+      <div className="hidden md:block rounded-2xl bg-white border border-slate-200/80 shadow-xs overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase tracking-wider">
+              <tr>
+                <th className="px-5 py-3.5 w-10">
+                  <input
+                    type="checkbox"
+                    checked={
+                      filteredCandidates.length > 0 &&
+                      selectedIds.length === filteredCandidates.length
+                    }
+                    onChange={handleSelectAll}
+                    className="rounded text-[#1646E5]"
+                  />
+                </th>
+                <th className="px-5 py-3.5">Profile</th>
+                <th className="px-5 py-3.5">Candidate ID</th>
+                <th className="px-5 py-3.5">Name & Email</th>
+                <th className="px-5 py-3.5">Position</th>
+                <th className="px-5 py-3.5">Created Date & Time</th>
+                <th className="px-5 py-3.5">Retention Policy</th>
+                <th className="px-5 py-3.5 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 text-slate-700 font-medium">
+              {loading ? (
+                <tr>
+                  <td colSpan={8} className="px-6 py-12 text-center text-slate-400">
+                    Loading candidates from PostgreSQL...
+                  </td>
+                </tr>
+              ) : filteredCandidates.length === 0 ? (
+                <tr>
+                  <td colSpan={8} className="px-6 py-12 text-center text-slate-400">
+                    <Icon icon="solar:users-group-rounded-linear" className="w-8 h-8 mx-auto mb-2 text-slate-300" />
+                    <p className="font-bold text-slate-600 text-sm">No candidates yet</p>
+                    <p className="text-xs text-slate-400 mt-1">
+                      Add a single candidate or upload a CSV to start building your company pool.
+                    </p>
+                  </td>
+                </tr>
+              ) : (
+                filteredCandidates.map((c) => (
+                  <tr key={c.id} className="hover:bg-slate-50/70 transition-colors">
+                    <td className="px-5 py-4">
+                      <input
+                        type="checkbox"
+                        checked={selectedIds.includes(c.id)}
+                        onChange={() => handleSelectRow(c.id)}
+                        className="rounded text-[#1646E5]"
+                      />
+                    </td>
+                    <td className="px-5 py-4">
+                      <Image
+                        src={c.profileImage || '/candidate-profile/default.svg'}
+                        alt={`${c.firstName} ${c.lastName}`}
+                        width={36}
+                        height={36}
+                        className="w-9 h-9 rounded-full object-cover border border-slate-200"
+                      />
+                    </td>
+                    <td className="px-5 py-4 font-mono font-bold text-[#1646E5]">
+                      {c.candidateCode || c.id}
+                    </td>
+                    <td className="px-5 py-4">
+                      <p className="font-bold text-slate-900">
+                        {c.firstName} {c.lastName}
+                      </p>
+                      <p className="text-[11px] text-slate-400">{c.email}</p>
+                    </td>
+                    <td className="px-5 py-4">
+                      <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-blue-50 text-[#1646E5] border border-blue-200/70">
+                        {c.position}
+                      </span>
+                    </td>
+                    <td className="px-5 py-4 text-slate-500">
+                      {formatDateTime(c.createdAt)}
+                    </td>
+                    <td className="px-5 py-4">
+                      <span className="text-[11px] font-semibold text-slate-600">
+                        {c.autoDisableAfterTest ? 'Auto-Disable After Test' : c.autoDisablePeriod}
+                      </span>
+                    </td>
+                    <td className="px-5 py-4 text-right">
+                      <div className="flex items-center justify-end gap-1.5">
+                        <button
+                          onClick={() => {
+                            setEditingCandidate(c);
+                            setIsSingleModalOpen(true);
+                          }}
+                          className="w-8 h-8 rounded-lg hover:bg-slate-100 text-slate-500 hover:text-[#1646E5] flex items-center justify-center cursor-pointer"
+                          title="Edit Candidate"
+                        >
+                          <Icon icon="solar:pen-new-square-linear" className="w-4 h-4" />
+                        </button>
+                        <button
+                          onClick={() => handleToggleArchive(c)}
+                          className="w-8 h-8 rounded-lg hover:bg-slate-100 text-slate-500 hover:text-amber-600 flex items-center justify-center cursor-pointer"
+                          title={c.status === 'active' ? 'Disable / Archive' : 'Restore Active'}
+                        >
+                          <Icon
+                            icon={c.status === 'active' ? 'solar:archive-linear' : 'solar:restart-linear'}
+                            className="w-4 h-4"
+                          />
+                        </button>
+                        <button
+                          onClick={() => handleDeleteCandidate(c.id)}
+                          className="w-8 h-8 rounded-lg hover:bg-red-50 text-slate-400 hover:text-red-600 flex items-center justify-center cursor-pointer"
+                          title="Delete Candidate"
+                        >
+                          <Icon icon="solar:trash-bin-trash-linear" className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Mobile Responsive Table: [ID, First+Last Name, Position, Action Icons] */}
+      <div className="block md:hidden space-y-3">
+        {filteredCandidates.length === 0 ? (
+          <div className="p-8 text-center bg-white rounded-2xl border border-slate-200 text-slate-400 text-xs">
+            {loading ? 'Loading candidates...' : 'No candidates found.'}
+          </div>
+        ) : (
+          filteredCandidates.map((c) => (
+            <div
+              key={c.id}
+              className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-xs flex items-center justify-between gap-3"
+            >
+              <div className="min-w-0">
+                <p className="font-mono text-[11px] font-bold text-[#1646E5]">
+                  {c.candidateCode || c.id}
+                </p>
+                <p className="text-sm font-bold text-slate-900 truncate">
+                  {c.firstName} {c.lastName}
+                </p>
+                <span className="inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-[#1646E5]">
+                  {c.position}
+                </span>
+              </div>
+              <div className="flex items-center gap-1 shrink-0">
+                <button
+                  onClick={() => {
+                    setEditingCandidate(c);
+                    setIsSingleModalOpen(true);
+                  }}
+                  className="w-8 h-8 rounded-lg bg-slate-50 text-slate-600 flex items-center justify-center"
+                >
+                  <Icon icon="solar:pen-new-square-linear" className="w-4 h-4" />
+                </button>
+                <button
+                  onClick={() => handleDeleteCandidate(c.id)}
+                  className="w-8 h-8 rounded-lg bg-red-50 text-red-600 flex items-center justify-center"
+                >
+                  <Icon icon="solar:trash-bin-trash-linear" className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+
       <CandidateModal
         isOpen={isSingleModalOpen}
-        onClose={() => setIsSingleModalOpen(false)}
-        onSave={handleSaveCandidate}
         editingCandidate={editingCandidate}
+        onClose={() => {
+          setIsSingleModalOpen(false);
+          setEditingCandidate(null);
+        }}
+        onSave={handleSaveCandidate}
       />
 
-      {/* CSV Upload Modal */}
       <CandidateCsvModal
         isOpen={isCsvModalOpen}
         onClose={() => setIsCsvModalOpen(false)}
         onImport={handleBatchImport}
       />
-
     </div>
   );
 }

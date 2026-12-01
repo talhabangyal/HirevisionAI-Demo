@@ -7,10 +7,9 @@ import {
   formatDateTime,
   EMPLOYEE_ROLES,
   EMPLOYEE_DEPARTMENTS,
-  TOTAL_SUBSCRIPTION_SEATS,
 } from './userUtils';
 
-export default function UserCsvModal({ isOpen, activeSeatsCount = 14, onClose, onImport }) {
+export default function UserCsvModal({ isOpen, activeSeatsCount = 0, maxSeats = 25, onClose, onImport }) {
   const [csvText, setCsvText] = useState('');
   const [error, setError] = useState('');
   const [parsedEmployees, setParsedEmployees] = useState([]);
@@ -73,7 +72,7 @@ Zack,Harrington,zack.harrington@hirevision.ai,+14155550212,Senior Talent Partner
       return;
     }
 
-    const availableSeats = TOTAL_SUBSCRIPTION_SEATS - activeSeatsCount;
+    const availableSeats = Math.max(0, maxSeats - activeSeatsCount);
     if (results.length > availableSeats) {
       setError(`Importing ${results.length} employees exceeds your ${availableSeats} available subscription seats. Please upgrade seats on the Subscription page or import fewer employees.`);
       return;

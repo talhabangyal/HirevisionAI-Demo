@@ -1,0 +1,430 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ==========================================
+// ENUMS
+// ==========================================
+
+enum Role {
+  ADMIN
+  COMPANY
+  REVIEWER
+  CANDIDATE
+}
+
+enum AccountStatus {
+  ACTIVE
+  ARCHIVED
+  DISABLED
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  PAST_DUE
+  CANCELED
+  TRIALING
+}
+
+enum ProductCode {
+  H_VOICE
+  H_SCREEN
+  H_SHIELD
+  H_ROUTE
+}
+
+enum InvoiceStatus {
+  PAID
+  PENDING
+  FAILED
+  VOID
+}
+
+enum InterviewComplexity {
+  EASY
+  MEDIUM
+  COMPLEX
+}
+
+enum InterviewStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  TERMINATED
+}
+
+enum InterviewMode {
+  VIDEO_AUDIO
+  WRITTEN
+  HYBRID
+}
+
+enum ProctoringFlagType {
+  FULLSCREEN_EXIT
+  FALSE_MOTION
+  TAB_SWITCH
+  COPY_PASTE
+  SHORTCUT_ATTEMPT
+  AUDIO_ANOMALY
+  DEVICE_DETECTED
+  IDENTITY_MISMATCH
+}
+
+enum FlagSeverity {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum NotificationCategory {
+  CANDIDATES
+  AI_SESSIONS
+  PROCTORING
+  SYSTEM
+}
+
+enum SubmissionStatus {
+  NEW
+  CONTACTED
+  SCHEDULED
+  CLOSED
+}
+
+enum EmailStatus {
+  QUEUED
+  SENT
+  FAILED
+}
+
+// ==========================================
+// CORE MULTI-TENANT & ROLE MODELS
+// ==========================================
+
+model Company {
+  id             String   @id @default(uuid())
+  name           String
+  industry       String?
+  website        String?
+  department     String?
+  headquarters   String?
+  size           String?
+  logoUrl        String?
+  description    String?  @db.Text
+  billingEmail   String?
+  taxId          String?
+  billingAddress String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  users         User[]
+  candidates    CandidateProfile[]
+  reviewers     ReviewerProfile[]
+  subscription  Subscription?
+  invoices      Invoice[]
+  interviews    Interview[]
+  notifications Notification[]
+
+  @@index([name])
+}
+
+model User {
+  id                   String        @id @default(uuid())
+  email                String        @unique
+  passwordHash         String
+  firstName            String
+  lastName             String
+  phone                String?
+  avatarUrl            String?
+  jobTitle             String?
+  bio                  String?       @db.Text
+  role                 Role          @default(CANDIDATE)
+  status               AccountStatus @default(ACTIVE)
+  companyId            String?
+  passwordResetToken   String?
+  passwordResetExpires DateTime?
+  lastLoginAt          DateTime?
+  createdAt            DateTime      @default(now())
+  updatedAt            DateTime      @updatedAt
+
+  company           Company?          @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  candidateProfile  CandidateProfile?
+  reviewerProfile   ReviewerProfile?
+  createdInterviews Interview[]       @relation("InterviewCreator")
+  notifications     Notification[]
+
+  @@index([companyId])
+  @@index([role])
+  @@index([status])
+}
+
+// Candidate linked explicitly to a Company and its User account
+model CandidateProfile {
+  id                   String        @id @default(uuid())
+  candidateCode        String        @unique
+  userId               String        @unique
+  companyId            String
+  position             String
+  autoDisablePeriod    String        @default("30 Days")
+  autoDisableAfterTest Boolean       @default(false)
+  status               AccountStatus @default(ACTIVE)
+  disabledAt           DateTime?
+  createdAt            DateTime      @default(now())
+  updatedAt            DateTime      @updatedAt
+
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  company    Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  interviews Interview[]
+
+  @@index([companyId])
+  @@index([companyId, position])
+  @@index([companyId, status])
+}
+
+// Company Reviewer / Employee linked explicitly to a Company and its User account
+model ReviewerProfile {
+  id                   String        @id @default(uuid())
+  employeeCode         String        @unique
+  userId               String        @unique
+  companyId            String
+  titleRole            String
+  department           String
+  canResolveFlags      Boolean       @default(true)
+  canCertifyScorecards Boolean       @default(true)
+  flagsAssisted        Int           @default(0)
+  verifiedInterviews   Int           @default(0)
+  autoDisablePeriod    String        @default("Never")
+  status               AccountStatus @default(ACTIVE)
+  createdAt            DateTime      @default(now())
+  updatedAt            DateTime      @updatedAt
+
+  user          User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  company       Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  resolvedFlags ProctoringFlag[]
+
+  @@index([companyId])
+  @@index([companyId, status])
+}
+
+// ==========================================
+// SUBSCRIPTION, LICENSING & BILLING
+// ==========================================
+
+model Subscription {
+  id                  String             @id @default(uuid())
+  companyId           String             @unique
+  planName            String             @default("Enterprise AI Suite")
+  tierBadge           String             @default("Annual Enterprise Contract")
+  status              SubscriptionStatus @default(ACTIVE)
+  billingCycle        String             @default("Annual")
+  annualPriceCents    Int                @default(2998800)
+  monthlyPriceCents   Int                @default(249900)
+  contractId          String             @unique
+  maxInterviews       Int                @default(10000)
+  usedInterviews      Int                @default(0)
+  extraCredits        Int                @default(0)
+  maxSeats            Int                @default(25)
+  maxAtsConnectors    Int                @default(5)
+  activeAtsConnectors Int                @default(0)
+  startedDate         DateTime           @default(now())
+  renewalDate         DateTime
+  accountManagerName  String?
+  accountManagerRole  String?
+  accountManagerEmail String?
+  paymentBrand        String?
+  paymentLast4        String?
+  paymentExp          String?
+  autoPay             Boolean            @default(true)
+  createdAt           DateTime           @default(now())
+  updatedAt           DateTime           @updatedAt
+
+  company  Company               @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  products SubscriptionProduct[]
+  invoices Invoice[]
+}
+
+model SubscriptionProduct {
+  id             String      @id @default(uuid())
+  subscriptionId String
+  productCode    ProductCode
+  enabled        Boolean     @default(true)
+  createdAt      DateTime    @default(now())
+
+  subscription Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+
+  @@unique([subscriptionId, productCode])
+}
+
+model Invoice {
+  id              String        @id @default(uuid())
+  invoiceNumber   String        @unique
+  subscriptionId  String
+  companyId       String
+  issuedDate      DateTime      @default(now())
+  coveragePeriod  String
+  planDescription String
+  amountCents     Int
+  currency        String        @default("USD")
+  status          InvoiceStatus @default(PAID)
+  pdfUrl          String?
+  createdAt       DateTime      @default(now())
+
+  subscription Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  company      Company      @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([companyId])
+  @@index([subscriptionId])
+}
+
+// ==========================================
+// INTERVIEWS, QUESTIONS & PROCTORING
+// ==========================================
+
+model Interview {
+  id                    String              @id @default(uuid())
+  interviewCode         String              @unique
+  companyId             String
+  candidateId           String
+  createdById           String?
+  name                  String
+  position              String
+  complexity            InterviewComplexity @default(MEDIUM)
+  scheduledDate         String
+  scheduledTime         String
+  durationMinutes       Int                 @default(20)
+  status                InterviewStatus     @default(PENDING)
+  products              ProductCode[]
+  mode                  InterviewMode       @default(VIDEO_AUDIO)
+  autoDisableAfterTest  Boolean             @default(true)
+  requireDesktopApp     Boolean             @default(false)
+  desktopAppVerified    Boolean             @default(false)
+  desktopClientPlatform String?
+  idCardCaptureUrl      String?             @db.Text
+  roomScanCaptureUrl    String?             @db.Text
+  startedAt             DateTime?
+  endedAt               DateTime?
+  terminationReason     String?
+  score                 Int?
+  integrityTrustScore   Float?
+  proctoringSummary     String?
+  accessToken           String              @unique
+  createdAt             DateTime            @default(now())
+  updatedAt             DateTime            @updatedAt
+
+  company   Company             @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  candidate CandidateProfile    @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  createdBy User?               @relation("InterviewCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  questions InterviewQuestion[]
+  flags     ProctoringFlag[]
+
+  @@index([companyId])
+  @@index([candidateId])
+  @@index([companyId, status])
+  @@index([accessToken])
+}
+
+model InterviewQuestion {
+  id              String        @id @default(uuid())
+  interviewId     String
+  orderIndex      Int
+  prompt          String        @db.Text
+  questionType    InterviewMode @default(VIDEO_AUDIO)
+  candidateAnswer String?       @db.Text
+  audioTranscript String?       @db.Text
+  aiScore         Int?
+  aiFeedback      String?       @db.Text
+  answeredAt      DateTime?
+
+  interview Interview @relation(fields: [interviewId], references: [id], onDelete: Cascade)
+
+  @@index([interviewId, orderIndex])
+}
+
+model ProctoringFlag {
+  id             String             @id @default(uuid())
+  interviewId    String
+  reviewerId     String?
+  flagType       ProctoringFlagType
+  severity       FlagSeverity       @default(MEDIUM)
+  timestampSec   Int                @default(0)
+  description    String             @db.Text
+  resolved       Boolean            @default(false)
+  resolvedAt     DateTime?
+  resolutionNote String?            @db.Text
+  createdAt      DateTime           @default(now())
+
+  interview Interview        @relation(fields: [interviewId], references: [id], onDelete: Cascade)
+  reviewer  ReviewerProfile? @relation(fields: [reviewerId], references: [id], onDelete: SetNull)
+
+  @@index([interviewId])
+  @@index([reviewerId])
+  @@index([resolved])
+}
+
+// ==========================================
+// NOTIFICATIONS, MARKETING & SMTP LOGS
+// ==========================================
+
+model Notification {
+  id          String               @id @default(uuid())
+  companyId   String
+  userId      String?
+  title       String
+  description String               @db.Text
+  category    NotificationCategory @default(SYSTEM)
+  icon        String               @default("solar:bell-bold")
+  isUnread    Boolean              @default(true)
+  actionUrl   String?
+  createdAt   DateTime             @default(now())
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  user    User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([companyId, isUnread])
+}
+
+model DemoRequest {
+  id              String           @id @default(uuid())
+  fullName        String
+  workEmail       String
+  companyName     String
+  teamSize        String?
+  productInterest String?
+  notes           String?          @db.Text
+  status          SubmissionStatus @default(NEW)
+  createdAt       DateTime         @default(now())
+
+  @@index([workEmail])
+}
+
+model ContactSubmission {
+  id        String           @id @default(uuid())
+  fullName  String
+  email     String
+  company   String?
+  subject   String
+  message   String           @db.Text
+  status    SubmissionStatus @default(NEW)
+  createdAt DateTime         @default(now())
+
+  @@index([email])
+}
+
+model EmailLog {
+  id           String      @id @default(uuid())
+  toEmail      String
+  subject      String
+  templateName String?
+  status       EmailStatus @default(QUEUED)
+  errorMessage String?     @db.Text
+  sentAt       DateTime?
+  createdAt    DateTime    @default(now())
+
+  @@index([toEmail])
+  @@index([status])
+}

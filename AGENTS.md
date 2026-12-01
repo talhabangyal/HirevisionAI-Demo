@@ -92,12 +92,26 @@ Recreated the landing page based on the user-provided reference design, fully cu
 - **Product Suites** (`/product/h-voice`, `/product/h-screen`, `/product/h-shield`, `/product/h-route`): Dedicated deep-dive pages with interactive preview mockups and embedded `DemoModal` dialog popups.
 - **Policies** (`/policies/privacy-policy`, `/policies/terms-of-service`, `/policies/security-compliance`): Enterprise compliance, GDPR/CCPA, NYC LL144, SOC 2, and ISO 27001 documentation.
 
-### 5. File Organization & Cleanup
+### 5. Database, Auth, Candidate Interview Room & Desktop Lockdown App
+- **PostgreSQL & Prisma ORM** (`prisma/schema.prisma`, `database.sql`, `src/components/db/`):
+  - Multi-tenant production schema supporting 4 roles: `ADMIN`, `COMPANY`, `REVIEWER`, and `CANDIDATE`.
+  - Explicit company linkage: `CandidateProfile.companyId` and `ReviewerProfile.companyId` bind every candidate and reviewer to their `Company`.
+  - Password encryption with `bcryptjs` and stateless session authentication via `jsonwebtoken` (HTTP-only cookies + Bearer support) configured in `.env` / `.env.example`.
+  - SMTP email utility (`src/components/db/mailer.js`) with `EmailLog` tracking ready for SMTP integration.
+  - All dummy data removed across company portal, auth, and marketing forms; wired directly to PostgreSQL API routes (`/api/auth/*`, `/api/company/*`, `/api/interview/*`, `/api/demo-requests`, `/api/contact`).
+- **Candidate Proctored Interview Room** (`src/app/interview/`, `src/app/interview/[id]/`, `src/components/interview/`):
+  - 4-step setup flow: (1) Instructions & rules, (2) Live camera & microphone diagnostics with real-time audio meter, (3) Identity card held-in-hand capture + 5-second 360° whole room scan, (4) Automatic fullscreen lockdown interview.
+  - Exiting fullscreen or switching tabs immediately terminates the interview and logs a `CRITICAL` `ProctoringFlag`.
+  - Product-driven execution: Video & Audio mode displays questions on screen with a bottom-right live webcam feed running continuous motion-delta detection (auto-terminates on sustained false motion); Written mode strictly blocks copy, paste, cut, right-click, drag-drop, and restricted keyboard shortcuts.
+- **Cross-Platform C++17 Desktop Lockdown Client** (`desktop-app/`):
+  - Native CMake C++17 application for **Windows** (Win32 `WH_KEYBOARD_LL` + Toolhelp32 process scanner), **macOS** (Cocoa kiosk `NSApplicationPresentationOptions` + `WKWebView`), and **Linux** (GTK3 + WebKitGTK fullscreen kiosk + `/proc` audit), linked to the web app via `hirevision://` custom URI protocol and HMAC desktop handshake (`/api/interview/[id]`, `/api/desktop-download`).
+
+### 6. File Organization & Cleanup
 - Removed legacy unused components.
-- Modular component directories: `src/components/home/`, `src/components/company/`, `src/components/pages/`, `src/components/product/`, `src/components/policies/`.
+- Modular component directories: `src/components/home/`, `src/components/company/`, `src/components/interview/`, `src/components/db/`, `src/components/pages/`, `src/components/product/`, `src/components/policies/`.
 - Reusable `MarketingLayout` with unified navbar, footer, and demo booking popup.
 
-### 6. GitHub Integration
+### 7. GitHub Integration
 - Repository: `https://github.com/talhabangyal/HirevisionAI-Demo.git`.
 - Code synced and pushed to `main` branch after every single modification.
-- Project verified to build cleanly (`npm run build`) with zero errors across all 24 routes.
+- Project verified to build cleanly (`npm run build`) with zero errors.
