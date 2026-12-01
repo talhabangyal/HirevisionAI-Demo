@@ -1,4 +1,5 @@
 import bcrypt from 'bcryptjs';
+import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
 import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
@@ -133,4 +134,55 @@ export function sanitizeUser(user) {
   if (!user) return null;
   const { passwordHash, passwordResetToken, passwordResetExpires, ...safe } = user;
   return safe;
+}
+
+function getCredentialKey() {
+  return crypto.createHash('sha256').update(JWT_SECRET).digest();
+}
+
+export function encryptCredential(plainText) {
+  if (!plainText) return null;
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', getCredentialKey(), iv);
+  const encrypted = Buffer.concat([cipher.update(String(plainText), 'utf8'), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return `${iv.toString('hex')}:${tag.toString('hex')}:${encrypted.toString('hex')}`;
+}
+
+export function decryptCredential(encoded) {
+  if (!encoded || typeof encoded !== 'string') return null;
+  try {
+    const [ivHex, tagHex, dataHex] = encoded.split(':');
+    if (!ivHex || !tagHex || !dataHex) return null;
+    const decipher = crypto.createDecipheriv(
+      'aes-256-gcm',
+      getCredentialKey(),
+      Buffer.from(ivHex, 'hex')
+    );
+    decipher.setAuthTag(Buffer.from(tagHex, 'hex'));
+    const decrypted = Buffer.concat([
+      decipher.update(Buffer.from(dataHex, 'hex')),
+      decipher.final(),
+    ]);
+    return decrypted.toString('utf8');
+  } catch {
+    return null;
+  }
+}
+
+export function parseScheduledTimestamp(scheduledDate, scheduledTime) {
+  if (!scheduledDate) return null;
+  const timePart = scheduledTime && /^\d{1,2}:\d{2}/.test(scheduledTime.trim())
+    ? scheduledTime.trim().slice(0, 5)
+    : '00:00';
+
+  if (/^\d{4}-\d{2}-\d{2}$/.test(scheduledDate.trim())) {
+    const [y, m, d] = scheduledDate.trim().split('-').map(Number);
+    const [hh, mm] = timePart.split(':').map(Number);
+    const dt = new Date(y, m - 1, d, hh || 0, mm || 0, 0, 0);
+    return Number.isNaN(dt.getTime()) ? null : dt;
+  }
+
+  const parsed = new Date(`${scheduledDate} ${scheduledTime || ''}`);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
 }

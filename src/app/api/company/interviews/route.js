@@ -1,6 +1,13 @@
 import { NextResponse } from 'next/server';
 import crypto from 'crypto';
-import { prisma, requireRole, sendEmail } from '@/components/db';
+import {
+  prisma,
+  requireRole,
+  hashPassword,
+  encryptCredential,
+  decryptCredential,
+  sendEmail,
+} from '@/components/db';
 import { generateInterviewId } from '@/components/company/interviewUtils';
 
 const PRODUCT_MAP_TO_ENUM = {
@@ -217,13 +224,35 @@ export async function POST(request) {
       const accessToken = crypto.randomBytes(24).toString('hex');
       const questions = buildInterviewQuestions(position, enumComplexity, resolvedMode);
 
+      // Retrieve candidate's login password for invitation email (or issue & bcrypt-hash a fresh one)
+      let candidatePlainPassword = decryptCredential(cand.encryptedPassword);
+      let freshlyIssuedHash = null;
+      let freshlyIssuedEnc = null;
+      if (!candidatePlainPassword) {
+        candidatePlainPassword = `HV-${crypto.randomBytes(4).toString('hex').toUpperCase()}!`;
+        freshlyIssuedHash = await hashPassword(candidatePlainPassword);
+        freshlyIssuedEnc = encryptCredential(candidatePlainPassword);
+      }
+
       const interview = await prisma.$transaction(async (tx) => {
-        if (autoDisableAfterTest) {
+        if (freshlyIssuedHash) {
+          await tx.user.update({
+            where: { id: cand.userId },
+            data: { passwordHash: freshlyIssuedHash },
+          });
+        }
+
+        if (autoDisableAfterTest || freshlyIssuedEnc) {
           await tx.candidateProfile.update({
             where: { id: cand.id },
             data: {
-              autoDisableAfterTest: true,
-              autoDisablePeriod: 'Immediately After Test',
+              ...(autoDisableAfterTest
+                ? {
+                    autoDisableAfterTest: true,
+                    autoDisablePeriod: 'Immediately After Test',
+                  }
+                : {}),
+              ...(freshlyIssuedEnc ? { encryptedPassword: freshlyIssuedEnc } : {}),
             },
           });
         }
@@ -246,7 +275,7 @@ export async function POST(request) {
             autoDisableAfterTest: Boolean(autoDisableAfterTest),
             requireDesktopApp: Boolean(requireDesktopApp),
             accessToken,
-            proctoringSummary: 'Scheduled • Invitation Dispatched',
+            proctoringSummary: 'Scheduled • Credentials & Invitation Dispatched',
             questions: {
               create: questions,
             },
@@ -265,12 +294,79 @@ export async function POST(request) {
         return created;
       });
 
-      const interviewLink = `${appUrl}/interview/${interview.interviewCode}?token=${interview.accessToken}`;
+      const directLoginUrl = `${appUrl}/interview/login?code=${encodeURIComponent(interview.interviewCode)}&token=${encodeURIComponent(interview.accessToken)}`;
+      const windowsDownloadUrl = `${appUrl}/api/desktop-download?platform=windows`;
+      const macosDownloadUrl = `${appUrl}/api/desktop-download?platform=macos`;
+      const linuxDownloadUrl = `${appUrl}/api/desktop-download?platform=linux`;
+      const companyLabel = session.company?.name || 'HireVision AI Enterprise';
+
+      const emailText = [
+        `Hello ${cand.user.firstName} ${cand.user.lastName},`,
+        '',
+        `You have been invited by ${companyLabel} to complete your proctored AI interview.`,
+        '',
+        '--- INTERVIEW DETAILS ---',
+        `Interview Title: ${interview.name}`,
+        `Interview ID:    ${interview.interviewCode}`,
+        `Position:        ${interview.position}`,
+        `Scheduled Date:  ${date}`,
+        `Scheduled Time:  ${time}`,
+        `Duration:        ${duration} minutes`,
+        '',
+        '--- AUTHENTICATION CREDENTIALS ---',
+        `Login Email:     ${cand.user.email}`,
+        `Password:        ${candidatePlainPassword}`,
+        '',
+        '--- INTERVIEW PANEL DIRECT URL ---',
+        directLoginUrl,
+        '',
+        '--- DESKTOP LOCKDOWN APPLICATION DOWNLOADS (Installable C++ Client) ---',
+        `Windows Installer: ${windowsDownloadUrl}`,
+        `macOS Installer:   ${macosDownloadUrl}`,
+        `Linux Installer:   ${linuxDownloadUrl}`,
+        '',
+        'Note: Access to start the interview is locked until the scheduled date and time. A live countdown timer will be shown once you log in.',
+      ].join('\n');
+
+      const emailHtml = `
+        <div style="font-family:Arial,sans-serif;max-width:640px;margin:0 auto;color:#0f172a;background:#f4f7fc;padding:24px;border-radius:16px;">
+          <div style="background:#ffffff;padding:28px;border-radius:14px;border:1px solid #e2e8f0;">
+            <h2 style="color:#1646E5;margin:0 0 8px;">HireVision AI — Interview Invitation</h2>
+            <p style="font-size:14px;color:#475569;margin:0 0 18px;">
+              Hello <strong>${cand.user.firstName} ${cand.user.lastName}</strong>, you have been scheduled by <strong>${companyLabel}</strong> for your proctored AI interview.
+            </p>
+            <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:16px;margin-bottom:16px;font-size:13px;">
+              <p style="margin:4px 0;"><strong>Interview ID:</strong> <code style="color:#1646E5;font-weight:bold;">${interview.interviewCode}</code></p>
+              <p style="margin:4px 0;"><strong>Session:</strong> ${interview.name} (${interview.position})</p>
+              <p style="margin:4px 0;"><strong>Scheduled Date & Time:</strong> ${date} at ${time} (${duration} min)</p>
+            </div>
+            <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;padding:16px;margin-bottom:18px;font-size:13px;">
+              <p style="margin:0 0 6px;font-weight:bold;color:#1646E5;">Your Interview Login Credentials</p>
+              <p style="margin:4px 0;"><strong>Email:</strong> ${cand.user.email}</p>
+              <p style="margin:4px 0;"><strong>Password:</strong> <code>${candidatePlainPassword}</code></p>
+            </div>
+            <p style="margin:0 0 18px;">
+              <a href="${directLoginUrl}" style="display:inline-block;background:#1646E5;color:#ffffff;text-decoration:none;font-weight:bold;padding:12px 22px;border-radius:10px;font-size:13px;">
+                Open Interview Login Panel
+              </a>
+            </p>
+            <div style="border-top:1px solid #e2e8f0;padding-top:14px;font-size:12px;color:#475569;">
+              <p style="font-weight:bold;color:#0f172a;margin:0 0 8px;">Download & Install HireVision Desktop Lockdown App:</p>
+              <p style="margin:4px 0;">• <a href="${windowsDownloadUrl}" style="color:#1646E5;">Download for Windows (.exe / PowerShell Installer)</a></p>
+              <p style="margin:4px 0;">• <a href="${macosDownloadUrl}" style="color:#1646E5;">Download for macOS (.dmg / Installer)</a></p>
+              <p style="margin:4px 0;">• <a href="${linuxDownloadUrl}" style="color:#1646E5;">Download for Linux (.deb / Installer)</a></p>
+              <p style="margin:12px 0 0;color:#64748b;">You can sign in early to verify your schedule; the interview will unlock automatically once the countdown timer reaches your scheduled date and time.</p>
+            </div>
+          </div>
+        </div>
+      `;
+
       await sendEmail({
         to: cand.user.email,
-        subject: `HireVision AI — Interview Invitation: ${interview.name}`,
+        subject: `HireVision AI — Interview Invitation & Credentials (${interview.interviewCode})`,
         templateName: 'interview_invitation',
-        text: `Hello ${cand.user.firstName}, your AI interview (${interview.interviewCode}) is scheduled for ${date} at ${time} (${duration} mins). Start link: ${interviewLink}`,
+        text: emailText,
+        html: emailHtml,
       });
 
       createdInterviews.push(formatInterviewRecord(interview));

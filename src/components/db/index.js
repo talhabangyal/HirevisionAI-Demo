@@ -10,5 +10,8 @@ export {
   getAuthSession,
   requireRole,
   sanitizeUser,
+  encryptCredential,
+  decryptCredential,
+  parseScheduledTimestamp,
 } from './auth';
 export { sendEmail } from './mailer';

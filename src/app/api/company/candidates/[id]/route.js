@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { prisma, requireRole, hashPassword } from '@/components/db';
+import { prisma, requireRole, hashPassword, encryptCredential } from '@/components/db';
 
 export async function PATCH(request, { params }) {
   const { error, session } = await requireRole(['ADMIN', 'COMPANY', 'REVIEWER'], request);
@@ -34,8 +34,10 @@ export async function PATCH(request, { params }) {
       status: nextStatus,
     };
 
+    let nextEncryptedPassword;
     if (body.password && body.password.trim() && body.password !== '••••••••••••') {
       userUpdate.passwordHash = await hashPassword(body.password.trim());
+      nextEncryptedPassword = encryptCredential(body.password.trim());
     }
 
     const updated = await prisma.$transaction(async (tx) => {
@@ -48,6 +50,7 @@ export async function PATCH(request, { params }) {
         where: { id },
         data: {
           ...(body.position !== undefined ? { position: body.position.trim() } : {}),
+          ...(nextEncryptedPassword ? { encryptedPassword: nextEncryptedPassword } : {}),
           ...(body.autoDisablePeriod !== undefined ? { autoDisablePeriod: body.autoDisablePeriod } : {}),
           ...(body.autoDisableAfterTest !== undefined ? { autoDisableAfterTest: Boolean(body.autoDisableAfterTest) } : {}),
           status: nextStatus,

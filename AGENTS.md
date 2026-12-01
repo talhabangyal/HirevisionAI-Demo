@@ -101,12 +101,15 @@ Recreated the landing page based on the user-provided reference design, fully cu
   - Strict backend JWT route protection via Next.js 16 `src/proxy.js`, Server Component layouts (`src/app/company/layout.js`, `src/app/interview/layout.js`), and API role/ownership guards (`requireRole`) blocking unauthenticated access to `/company/*`, `/interview/*`, `/api/company/*`, `/api/interview/*`, and `/api/upload-*`.
   - SMTP email utility (`src/components/db/mailer.js`) with `EmailLog` tracking ready for SMTP integration.
   - All dummy data removed across company portal, auth, and marketing forms; wired directly to PostgreSQL API routes (`/api/auth/*`, `/api/company/*`, `/api/interview/*`, `/api/demo-requests`, `/api/contact`).
-- **Candidate Proctored Interview Room** (`src/app/interview/`, `src/app/interview/[id]/`, `src/components/interview/`):
+- **Candidate Proctored Interview Room** (`src/app/interview/`, `src/app/interview/login/`, `src/app/interview/[id]/`, `src/components/interview/`):
+  - Dedicated candidate-only login page (`/interview/login`) containing only Email and Password; Company Interview page no longer exposes an "Open Room" bypass action.
+  - Creating an interview dispatches a full HTML/text email containing candidate login credentials (email + decrypted/issued password), interview ID, direct `/interview/login` URL, and separate Windows/macOS/Linux downloadable desktop installer links.
+  - Scheduled date & time lockout enforced on both backend (`POST /api/interview/[id]` rejects early starts with `403`) and UI (`InterviewCountdownLock.jsx` displays a live `DD:HH:MM:SS` countdown timer and unlocks automatically once the scheduled time arrives).
   - 4-step setup flow: (1) Instructions & rules, (2) Live camera & microphone diagnostics with real-time audio meter, (3) Identity card held-in-hand capture + 5-second 360° whole room scan, (4) Automatic fullscreen lockdown interview.
   - Exiting fullscreen or switching tabs immediately terminates the interview and logs a `CRITICAL` `ProctoringFlag`.
   - Product-driven execution: Video & Audio mode displays questions on screen with a bottom-right live webcam feed running continuous motion-delta detection (auto-terminates on sustained false motion); Written mode strictly blocks copy, paste, cut, right-click, drag-drop, and restricted keyboard shortcuts.
-- **Cross-Platform C++17 Desktop Lockdown Client** (`desktop-app/`):
-  - Native CMake C++17 application for **Windows** (Win32 `WH_KEYBOARD_LL` + Toolhelp32 process scanner), **macOS** (Cocoa kiosk `NSApplicationPresentationOptions` + `WKWebView`), and **Linux** (GTK3 + WebKitGTK fullscreen kiosk + `/proc` audit), linked to the web app via `hirevision://` custom URI protocol and HMAC desktop handshake (`/api/interview/[id]`, `/api/desktop-download`).
+- **Cross-Platform Installable C++17 Desktop Lockdown Client** (`desktop-app/`):
+  - Native CMake + CPack C++17 application packaging **Windows** (`.exe` NSIS + `WH_KEYBOARD_LL` + Toolhelp32 + `--install-protocol` Registry handler), **macOS** (`.dmg` + `Info.plist.in` + Cocoa kiosk + `WKWebView`), and **Linux** (`.deb` + `hirevision-lockdown.desktop` + GTK3/WebKitGTK + `/proc` audit), launching into `/interview/login` with separate downloadable platform links (`/api/desktop-download?platform=windows|macos|linux`).
 
 ### 6. File Organization & Cleanup
 - Removed legacy unused components.

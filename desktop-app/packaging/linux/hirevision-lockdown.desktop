@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=HireVision AI Lockdown
+Comment=Proctored AI Interview Secure Desktop Client
+Exec=/usr/local/bin/HireVisionLockdown %u
+Terminal=false
+Type=Application
+Categories=Education;Office;
+MimeType=x-scheme-handler/hirevision;
+StartupNotify=true

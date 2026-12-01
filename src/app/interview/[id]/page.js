@@ -1,4 +1,8 @@
+import { redirect } from 'next/navigation';
+import { getAuthSession } from '@/components/db';
 import { InterviewPortal } from '@/components/interview';
+
+export const dynamic = 'force-dynamic';
 
 export const metadata = {
   title: 'Proctored Interview Session – HireVision AI',
@@ -6,9 +10,16 @@ export const metadata = {
 };
 
 export default async function CandidateInterviewByIdPage({ params, searchParams }) {
+  const session = await getAuthSession();
   const { id } = await params;
   const sp = await searchParams;
-  const token = sp?.token || '';
+  const token = typeof sp?.token === 'string' ? sp.token : '';
+
+  if (!session) {
+    const qs = new URLSearchParams({ reason: 'auth_required', code: id });
+    if (token) qs.set('token', token);
+    redirect(`/interview/login?${qs.toString()}`);
+  }
 
   return <InterviewPortal initialCode={id} initialToken={token} />;
 }

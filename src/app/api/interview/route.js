@@ -1,5 +1,17 @@
 import { NextResponse } from 'next/server';
-import { prisma, requireRole } from '@/components/db';
+import { prisma, requireRole, parseScheduledTimestamp } from '@/components/db';
+
+function attachScheduleMeta(interview) {
+  if (!interview) return null;
+  const scheduledStart = parseScheduledTimestamp(
+    interview.scheduledDate,
+    interview.scheduledTime
+  );
+  return {
+    ...interview,
+    scheduledStartAt: scheduledStart ? scheduledStart.toISOString() : null,
+  };
+}
 
 /**
  * Candidate / Portal Interview Lookup API (Strictly requires backend-verified JWT):
@@ -58,7 +70,7 @@ export async function GET(request) {
         );
       }
 
-      return NextResponse.json({ interview });
+      return NextResponse.json({ interview: attachScheduleMeta(interview) });
     }
 
     if (session.role === 'CANDIDATE' && session.candidateProfile) {
@@ -70,7 +82,7 @@ export async function GET(request) {
         },
         orderBy: { createdAt: 'desc' },
       });
-      return NextResponse.json({ interviews });
+      return NextResponse.json({ interviews: interviews.map(attachScheduleMeta) });
     }
 
     if ((session.role === 'COMPANY' || session.role === 'REVIEWER') && session.companyId) {
@@ -83,7 +95,7 @@ export async function GET(request) {
         orderBy: { createdAt: 'desc' },
         take: 25,
       });
-      return NextResponse.json({ interviews });
+      return NextResponse.json({ interviews: interviews.map(attachScheduleMeta) });
     }
 
     return NextResponse.json({ interviews: [] });

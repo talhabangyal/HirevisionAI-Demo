@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { prisma, requireRole, hashPassword, sendEmail } from '@/components/db';
+import { prisma, requireRole, hashPassword, encryptCredential, sendEmail } from '@/components/db';
 import { generateCandidateId } from '@/components/company/candidateUtils';
 
 function formatCandidateRecord(record) {
@@ -112,6 +112,7 @@ export async function POST(request) {
             userId: user.id,
             companyId: session.companyId,
             position: position.trim(),
+            encryptedPassword: encryptCredential(rawPassword),
             autoDisablePeriod,
             status: 'ACTIVE',
           },

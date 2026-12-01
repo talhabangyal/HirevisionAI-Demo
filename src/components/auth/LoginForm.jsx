@@ -238,10 +238,10 @@ export default function LoginForm({ initialNext = '', authRequired = false }) {
             Reset Password
           </Link>
           <Link
-            href="/interview"
+            href="/interview/login"
             className="text-slate-600 hover:text-[#1646E5] font-semibold"
           >
-            Join Candidate Interview →
+            Candidate Interview Sign In →
           </Link>
         </div>
       </form>

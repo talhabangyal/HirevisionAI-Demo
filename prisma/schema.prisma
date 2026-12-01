@@ -169,6 +169,7 @@ model CandidateProfile {
   userId               String        @unique
   companyId            String
   position             String
+  encryptedPassword    String?
   autoDisablePeriod    String        @default("30 Days")
   autoDisableAfterTest Boolean       @default(false)
   status               AccountStatus @default(ACTIVE)

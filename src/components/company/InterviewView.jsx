@@ -1,7 +1,6 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import Link from 'next/link';
 import Image from 'next/image';
 import { Icon } from '@iconify/react';
 import InterviewModal from './InterviewModal';
@@ -130,9 +129,9 @@ export default function InterviewView() {
   };
 
   const copyCandidateLink = (item) => {
-    const url = `${window.location.origin}/interview/${item.interviewCode}?token=${item.accessToken}`;
+    const url = `${window.location.origin}/interview/login?code=${encodeURIComponent(item.interviewCode)}&token=${encodeURIComponent(item.accessToken)}`;
     navigator.clipboard?.writeText(url).catch(() => {});
-    showToast(`Candidate interview link copied for ${item.interviewCode}`);
+    showToast(`Authenticated candidate login link copied for ${item.interviewCode}`);
   };
 
   return (
@@ -384,16 +383,10 @@ export default function InterviewView() {
                         <button
                           onClick={() => copyCandidateLink(item)}
                           className="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold cursor-pointer"
-                          title="Copy Candidate Join Link"
+                          title="Copy Authenticated Candidate Login Link"
                         >
-                          Copy Link
+                          Copy Login Link
                         </button>
-                        <Link
-                          href={`/interview/${item.interviewCode}?token=${item.accessToken}`}
-                          className="px-2.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-[#1646E5] text-[11px] font-bold"
-                        >
-                          Open Room
-                        </Link>
                         <button
                           onClick={() => setActiveSessionDetail(item)}
                           className="w-8 h-8 rounded-lg hover:bg-slate-100 text-slate-500 flex items-center justify-center cursor-pointer"

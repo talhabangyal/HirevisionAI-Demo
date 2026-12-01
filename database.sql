@@ -87,6 +87,7 @@ CREATE TABLE "CandidateProfile" (
     "userId" TEXT NOT NULL,
     "companyId" TEXT NOT NULL,
     "position" TEXT NOT NULL,
+    "encryptedPassword" TEXT,
     "autoDisablePeriod" TEXT NOT NULL DEFAULT '30 Days',
     "autoDisableAfterTest" BOOLEAN NOT NULL DEFAULT FALSE,
     "status" "AccountStatus" NOT NULL DEFAULT 'ACTIVE',

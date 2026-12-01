@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import crypto from 'crypto';
-import { prisma, requireRole } from '@/components/db';
+import { prisma, requireRole, parseScheduledTimestamp } from '@/components/db';
 
 function assertInterviewAccess(session, interview) {
   if (session.role === 'ADMIN') return null;
@@ -134,12 +134,26 @@ export async function POST(request, { params }) {
       return NextResponse.json({ desktopVerified: true, interview: updated });
     }
 
-    // 3. Start Interview (Fullscreen Locked)
+    // 3. Start Interview (Fullscreen Locked + Scheduled Date/Time Restriction)
     if (action === 'start') {
       if (interview.status === 'COMPLETED' || interview.status === 'TERMINATED') {
         return NextResponse.json(
           { error: `Interview has already ended (${interview.status}).` },
           { status: 409 }
+        );
+      }
+
+      const scheduledStart = parseScheduledTimestamp(
+        interview.scheduledDate,
+        interview.scheduledTime
+      );
+      if (scheduledStart && Date.now() < scheduledStart.getTime()) {
+        return NextResponse.json(
+          {
+            error: `Interview cannot be started before its scheduled time (${interview.scheduledDate} at ${interview.scheduledTime}).`,
+            scheduledStartAt: scheduledStart.toISOString(),
+          },
+          { status: 403 }
         );
       }
 

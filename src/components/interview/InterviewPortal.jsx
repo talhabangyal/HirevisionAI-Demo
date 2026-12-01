@@ -1,51 +1,71 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
+import { useRouter } from 'next/navigation';
 import { Icon } from '@iconify/react';
 import SetupInstructions from './SetupInstructions';
 import SetupHardwareCheck from './SetupHardwareCheck';
 import SetupIdentityRoomCheck from './SetupIdentityRoomCheck';
 import InterviewSessionRoom from './InterviewSessionRoom';
+import InterviewCountdownLock, { getInterviewStartTimeMs } from './InterviewCountdownLock';
 import DesktopAppBanner from './DesktopAppBanner';
 
 export default function InterviewPortal({ initialCode = '', initialToken = '' }) {
+  const router = useRouter();
   const [lookupCode, setLookupCode] = useState(initialCode);
   const [interview, setInterview] = useState(null);
   const [assignedInterviews, setAssignedInterviews] = useState([]);
   const [loading, setLoading] = useState(Boolean(initialCode || initialToken));
   const [error, setError] = useState('');
 
-  // Setup step state: 'select' | 'instructions' | 'hardware' | 'verify' | 'active'
+  // Setup step state: 'select' | 'waiting' | 'instructions' | 'hardware' | 'verify' | 'active'
   const [step, setStep] = useState('select');
   const [deviceConfig, setDeviceConfig] = useState(null);
 
-  const loadInterviewByCode = async (code, token = '') => {
-    setLoading(true);
-    setError('');
-    try {
-      const qs = new URLSearchParams();
-      if (code) qs.set('code', code.trim());
-      if (token) qs.set('token', token.trim());
-
-      const res = await fetch(`/api/interview?${qs.toString()}`);
-      const data = await res.json();
-
-      if (!res.ok || !data.interview) {
-        setError(data.error || 'Interview session not found.');
-        setInterview(null);
-        return;
-      }
-
-      setInterview(data.interview);
+  const openInterviewWithTimeCheck = useCallback((item) => {
+    setInterview(item);
+    const startMs = getInterviewStartTimeMs(item);
+    if (startMs && Date.now() < startMs) {
+      setStep('waiting');
+    } else {
       setStep('instructions');
-    } catch {
-      setError('Unable to reach interview server. Verify your connection and database.');
-    } finally {
-      setLoading(false);
     }
-  };
+  }, []);
+
+  const loadInterviewByCode = useCallback(
+    async (code, token = '') => {
+      setLoading(true);
+      setError('');
+      try {
+        const qs = new URLSearchParams();
+        if (code) qs.set('code', code.trim());
+        if (token) qs.set('token', token.trim());
+
+        const res = await fetch(`/api/interview?${qs.toString()}`);
+        const data = await res.json();
+
+        if (res.status === 401) {
+          router.push(`/interview/login?code=${encodeURIComponent(code || '')}&reason=auth_required`);
+          return;
+        }
+
+        if (!res.ok || !data.interview) {
+          setError(data.error || 'Interview session not found.');
+          setInterview(null);
+          return;
+        }
+
+        openInterviewWithTimeCheck(data.interview);
+      } catch {
+        setError('Unable to reach interview server. Verify your connection and database.');
+      } finally {
+        setLoading(false);
+      }
+    },
+    [openInterviewWithTimeCheck, router]
+  );
 
   useEffect(() => {
     if (initialCode || initialToken) {
@@ -53,21 +73,33 @@ export default function InterviewPortal({ initialCode = '', initialToken = '' })
       return;
     }
 
-    // Check if logged in as a CANDIDATE to load assigned company interviews
     fetch('/api/interview')
       .then((res) => (res.ok ? res.json() : { interviews: [] }))
       .then((data) => {
         if (Array.isArray(data.interviews)) {
           setAssignedInterviews(data.interviews);
+          // If candidate has exactly one pending/running interview, open it directly (showing countdown if early)
+          const pending = data.interviews.filter(
+            (i) => i.status === 'PENDING' || i.status === 'RUNNING'
+          );
+          if (pending.length === 1) {
+            openInterviewWithTimeCheck(pending[0]);
+          }
         }
       })
       .catch(() => {});
-  }, [initialCode, initialToken]);
+  }, [initialCode, initialToken, loadInterviewByCode, openInterviewWithTimeCheck]);
 
   const handleCodeSubmit = (e) => {
     e.preventDefault();
     if (!lookupCode.trim()) return;
     loadInterviewByCode(lookupCode.trim());
+  };
+
+  const handleSignOut = async () => {
+    await fetch('/api/auth/logout', { method: 'POST' });
+    router.push('/interview/login');
+    router.refresh();
   };
 
   // Active locked fullscreen session takes over the entire viewport
@@ -102,21 +134,22 @@ export default function InterviewPortal({ initialCode = '', initialToken = '' })
         <div className="flex items-center gap-3">
           <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-[#1646E5] text-xs font-bold border border-blue-200">
             <Icon icon="solar:shield-check-bold" className="w-4 h-4 text-[#FF5412]" />
-            <span>Proctored Candidate Interview Environment</span>
+            <span>Authenticated Candidate Session</span>
           </span>
-          <Link
-            href="/auth/login"
-            className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-colors"
+          <button
+            type="button"
+            onClick={handleSignOut}
+            className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-red-50 hover:text-red-600 text-slate-700 text-xs font-bold transition-colors cursor-pointer"
           >
-            Sign In
-          </Link>
+            Sign Out
+          </button>
         </div>
       </header>
 
       {/* Main Fluid Content */}
       <main className="flex-1 w-full mx-auto px-6 sm:px-8 lg:px-12 py-8 space-y-6">
-        {/* Progress Stepper when an interview is loaded */}
-        {interview && (
+        {/* Progress Stepper once countdown is unlocked */}
+        {interview && step !== 'waiting' && (
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             {[
               { id: 'instructions', label: '1. Instructions', icon: 'solar:document-text-bold' },
@@ -158,10 +191,10 @@ export default function InterviewPortal({ initialCode = '', initialToken = '' })
                   <span>Candidate Assessment Launchpad</span>
                 </span>
                 <h1 className="text-3xl sm:text-4xl font-black text-slate-900 mt-3 tracking-tight">
-                  Start Your Proctored AI Interview
+                  Your Scheduled AI Interviews
                 </h1>
                 <p className="text-sm text-slate-500 mt-2 max-w-2xl">
-                  Enter the Interview Code emailed by your hiring company, or select an assigned session below to begin hardware calibration, ID verification, and your locked fullscreen interview.
+                  Select your assigned interview below or enter the Interview ID from your invitation email. Interviews remain locked with a live countdown timer until the scheduled date and time.
                 </p>
               </div>
 
@@ -170,7 +203,7 @@ export default function InterviewPortal({ initialCode = '', initialToken = '' })
                   type="text"
                   value={lookupCode}
                   onChange={(e) => setLookupCode(e.target.value)}
-                  placeholder="Enter Interview Code (e.g. int-ai4-8k2m9p)"
+                  placeholder="Enter Interview ID (e.g. int-ai4-8k2m9p)"
                   className="flex-1 px-4 py-3.5 rounded-xl border border-slate-200 text-sm font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#1646E5]"
                 />
                 <button
@@ -179,7 +212,7 @@ export default function InterviewPortal({ initialCode = '', initialToken = '' })
                   className="px-7 py-3.5 rounded-xl bg-[#1646E5] hover:bg-[#1238BE] text-white text-sm font-bold shadow-md transition-all cursor-pointer flex items-center justify-center gap-2 active:scale-95"
                 >
                   <Icon icon="solar:play-bold" className="w-4 h-4 text-[#FF5412]" />
-                  <span>{loading ? 'Loading Session...' : 'Open Interview Setup'}</span>
+                  <span>{loading ? 'Loading Session...' : 'Open Interview'}</span>
                 </button>
               </form>
 
@@ -190,46 +223,59 @@ export default function InterviewPortal({ initialCode = '', initialToken = '' })
                 </div>
               )}
 
-              {/* Assigned Interviews if logged in as Candidate */}
               {assignedInterviews.length > 0 && (
                 <div className="pt-4 border-t border-slate-100 space-y-3">
                   <h2 className="text-sm font-bold text-slate-900">Your Assigned Company Interviews</h2>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {assignedInterviews.map((item) => (
-                      <div
-                        key={item.id}
-                        className="p-5 rounded-2xl bg-[#F8FAFC] border border-slate-200 flex items-center justify-between gap-4"
-                      >
-                        <div>
-                          <p className="text-sm font-bold text-slate-900">{item.name}</p>
-                          <p className="text-xs text-slate-500 mt-0.5">
-                            {item.company?.name} • {item.position} • {item.durationMinutes} min
-                          </p>
-                          <p className="text-[11px] font-mono text-[#1646E5] font-bold mt-1">
-                            {item.interviewCode} • Status: {item.status}
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          disabled={item.status === 'COMPLETED' || item.status === 'TERMINATED'}
-                          onClick={() => {
-                            setInterview(item);
-                            setStep('instructions');
-                          }}
-                          className="px-4 py-2 rounded-xl bg-[#1646E5] hover:bg-[#1238BE] disabled:opacity-40 text-white text-xs font-bold cursor-pointer"
+                    {assignedInterviews.map((item) => {
+                      const startMs = getInterviewStartTimeMs(item);
+                      const isLockedEarly = startMs && Date.now() < startMs;
+                      const isEnded = item.status === 'COMPLETED' || item.status === 'TERMINATED';
+
+                      return (
+                        <div
+                          key={item.id}
+                          className="p-5 rounded-2xl bg-[#F8FAFC] border border-slate-200 flex items-center justify-between gap-4"
                         >
-                          {item.status === 'PENDING' ? 'Start Setup' : item.status}
-                        </button>
-                      </div>
-                    ))}
+                          <div>
+                            <p className="text-sm font-bold text-slate-900">{item.name}</p>
+                            <p className="text-xs text-slate-500 mt-0.5">
+                              {item.company?.name} • {item.position} • {item.durationMinutes} min
+                            </p>
+                            <p className="text-[11px] font-mono text-[#1646E5] font-bold mt-1">
+                              {item.interviewCode} • {item.scheduledDate} at {item.scheduledTime}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            disabled={isEnded}
+                            onClick={() => openInterviewWithTimeCheck(item)}
+                            className="px-4 py-2 rounded-xl bg-[#1646E5] hover:bg-[#1238BE] disabled:opacity-40 text-white text-xs font-bold cursor-pointer shrink-0"
+                          >
+                            {isEnded
+                              ? item.status
+                              : isLockedEarly
+                              ? 'View Countdown'
+                              : 'Start Setup'}
+                          </button>
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
               )}
             </div>
 
-            {/* Cross-Platform C++ Desktop Lockdown App Download Section */}
             <DesktopAppBanner />
           </div>
+        )}
+
+        {/* Waiting Room: Strict Scheduled Date & Time Countdown Lock */}
+        {step === 'waiting' && interview && (
+          <InterviewCountdownLock
+            interview={interview}
+            onUnlocked={() => setStep('instructions')}
+          />
         )}
 
         {/* Step 1: Instructions */}
