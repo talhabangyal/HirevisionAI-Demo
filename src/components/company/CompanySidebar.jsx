@@ -61,9 +61,9 @@ export default function CompanySidebar({
     },
     {
       label: 'Settings',
-      href: '/company/profile',
+      href: '/company/settings',
       icon: 'solar:settings-bold',
-      match: pathname === '/company/profile',
+      match: pathname === '/company/settings',
     },
   ];
 

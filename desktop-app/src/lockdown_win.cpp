@@ -23,20 +23,35 @@ const std::vector<std::wstring> kBlockedApps = {
     L"screenclippinghost.exe",
 };
 
+bool IsAllowedInterviewVirtualKey(DWORD vkCode, bool altDown, bool ctrlDown) {
+    const bool winDown =
+        (GetAsyncKeyState(VK_LWIN) & 0x8000) != 0 ||
+        (GetAsyncKeyState(VK_RWIN) & 0x8000) != 0;
+
+    if (altDown || ctrlDown || winDown) {
+        return false;
+    }
+
+    // Alphabet keys A-Z
+    if (vkCode >= 'A' && vkCode <= 'Z') return true;
+    // Numeric keys 0-9 (top row & numpad)
+    if (vkCode >= '0' && vkCode <= '9') return true;
+    if (vkCode >= VK_NUMPAD0 && vkCode <= VK_NUMPAD9) return true;
+    // Enter, Spacebar, Shift, Caps Lock
+    if (vkCode == VK_RETURN || vkCode == VK_SPACE) return true;
+    if (vkCode == VK_SHIFT || vkCode == VK_LSHIFT || vkCode == VK_RSHIFT) return true;
+    if (vkCode == VK_CAPITAL) return true;
+
+    return false;
+}
+
 LRESULT CALLBACK LowLevelKeyboardProc(int nCode, WPARAM wParam, LPARAM lParam) {
     if (nCode == HC_ACTION) {
         const auto* kb = reinterpret_cast<KBDLLHOOKSTRUCT*>(lParam);
         const bool altDown = (kb->flags & LLKHF_ALTDOWN) != 0;
         const bool ctrlDown = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;
 
-        // Block Windows key, Alt+Tab, Alt+F4, Alt+Esc, Ctrl+Esc, PrintScreen, Ctrl+C/V/X
-        if (kb->vkCode == VK_LWIN || kb->vkCode == VK_RWIN || kb->vkCode == VK_SNAPSHOT) {
-            return 1;
-        }
-        if (altDown && (kb->vkCode == VK_TAB || kb->vkCode == VK_F4 || kb->vkCode == VK_ESCAPE)) {
-            return 1;
-        }
-        if (ctrlDown && (kb->vkCode == VK_ESCAPE || kb->vkCode == 'C' || kb->vkCode == 'V' || kb->vkCode == 'X')) {
+        if (!IsAllowedInterviewVirtualKey(kb->vkCode, altDown, ctrlDown)) {
             return 1;
         }
     }

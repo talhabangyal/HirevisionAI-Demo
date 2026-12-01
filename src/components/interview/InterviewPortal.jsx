@@ -23,19 +23,47 @@ export default function InterviewPortal({ initialCode = '', initialToken = '' })
   const [loadingList, setLoadingList] = useState(!initialCode && !initialToken);
   const [error, setError] = useState('');
 
-  // Setup step state: 'select' | 'waiting' | 'instructions' | 'hardware' | 'verify' | 'active'
+  // Setup step state: 'select' | 'desktop_required' | 'waiting' | 'instructions' | 'hardware' | 'verify' | 'active'
   const [step, setStep] = useState('select');
   const [deviceConfig, setDeviceConfig] = useState(null);
+  const [isDesktopClient, setIsDesktopClient] = useState(false);
 
-  const openInterviewWithTimeCheck = useCallback((item) => {
-    setInterview(item);
-    const startMs = getInterviewStartTimeMs(item);
-    if (startMs && Date.now() < startMs) {
-      setStep('waiting');
-    } else {
-      setStep('instructions');
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const sp = new URLSearchParams(window.location.search);
+      if (sp.get('client') === 'desktop') {
+        sessionStorage.setItem('hv_desktop_client', '1');
+        setIsDesktopClient(true);
+      } else if (sessionStorage.getItem('hv_desktop_client') === '1') {
+        setIsDesktopClient(true);
+      }
     }
   }, []);
+
+  const openInterviewWithTimeCheck = useCallback(
+    (item) => {
+      setInterview(item);
+      const desktopRunning =
+        isDesktopClient ||
+        item.desktopAppVerified ||
+        (typeof window !== 'undefined' &&
+          (new URLSearchParams(window.location.search).get('client') === 'desktop' ||
+            sessionStorage.getItem('hv_desktop_client') === '1'));
+
+      if (item.requireDesktopApp && !desktopRunning) {
+        setStep('desktop_required');
+        return;
+      }
+
+      const startMs = getInterviewStartTimeMs(item);
+      if (startMs && Date.now() < startMs) {
+        setStep('waiting');
+      } else {
+        setStep('instructions');
+      }
+    },
+    [isDesktopClient]
+  );
 
   const loadInterviewByCode = useCallback(
     async (code, token = '') => {
@@ -277,6 +305,56 @@ export default function InterviewPortal({ initialCode = '', initialToken = '' })
             </div>
 
             <DesktopAppBanner />
+          </div>
+        )}
+
+        {/* Desktop Lockdown App Required Gate */}
+        {step === 'desktop_required' && interview && (
+          <div className="space-y-6">
+            <div className="rounded-3xl bg-white border-2 border-amber-300 shadow-sm p-6 sm:p-8 space-y-4">
+              <div className="flex items-start gap-3">
+                <div className="w-11 h-11 rounded-2xl bg-amber-50 text-[#FF5412] border border-amber-200 flex items-center justify-center shrink-0">
+                  <Icon icon="solar:shield-keyhole-bold" className="w-6 h-6" />
+                </div>
+                <div>
+                  <span className="inline-block px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-bold uppercase tracking-wider mb-1">
+                    Desktop App Required by Company
+                  </span>
+                  <h2 className="text-xl font-black text-slate-900">
+                    Download &amp; Launch the HireVision Desktop Lockdown App
+                  </h2>
+                  <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+                    <strong>{interview.company?.name || 'The hiring company'}</strong> requires{' '}
+                    <strong>{interview.name}</strong> ({interview.interviewCode}) to be taken inside the native C++ Desktop Lockdown Client. Web browser access is restricted until you install and open the desktop app below.
+                  </p>
+                </div>
+              </div>
+
+              <DesktopAppBanner
+                interviewCode={interview.interviewCode}
+                accessToken={interview.accessToken}
+              />
+
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStep('select');
+                    setInterview(null);
+                  }}
+                  className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                >
+                  ← Back to Interviews
+                </button>
+                <button
+                  type="button"
+                  onClick={() => loadInterviewByCode(interview.interviewCode, interview.accessToken)}
+                  className="px-5 py-2.5 rounded-xl bg-[#1646E5] hover:bg-[#1238BE] text-white text-xs font-bold cursor-pointer"
+                >
+                  Verify Desktop Launch &amp; Continue
+                </button>
+              </div>
+            </div>
           </div>
         )}
 

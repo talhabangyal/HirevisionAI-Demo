@@ -143,6 +143,16 @@ export async function POST(request, { params }) {
         );
       }
 
+      if (interview.requireDesktopApp && !interview.desktopAppVerified && !body.desktopClient) {
+        return NextResponse.json(
+          {
+            error:
+              'This interview requires the HireVision C++ Desktop Lockdown App. Please download, install, and launch it from the desktop client.',
+          },
+          { status: 403 }
+        );
+      }
+
       const scheduledStart = parseScheduledTimestamp(
         interview.scheduledDate,
         interview.scheduledTime

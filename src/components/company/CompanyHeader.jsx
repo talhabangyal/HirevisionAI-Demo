@@ -219,7 +219,7 @@ export default function CompanyHeader({
                   className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-bold text-slate-800 hover:text-[#1646E5] hover:bg-blue-50/70"
                 >
                   <Icon icon="solar:user-circle-bold" className="w-4 h-4 text-slate-400" />
-                  <span>My Profile & Account</span>
+                  <span>Profile</span>
                 </Link>
                 <Link
                   href="/company/subscription"
@@ -227,7 +227,15 @@ export default function CompanyHeader({
                   className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-bold text-slate-800 hover:text-[#1646E5] hover:bg-blue-50/70"
                 >
                   <Icon icon="solar:card-recive-bold" className="w-4 h-4 text-slate-400" />
-                  <span>Subscription & Invoices</span>
+                  <span>Subscription</span>
+                </Link>
+                <Link
+                  href="/company/settings"
+                  onClick={() => setProfileOpen(false)}
+                  className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-bold text-slate-800 hover:text-[#1646E5] hover:bg-blue-50/70"
+                >
+                  <Icon icon="solar:settings-bold" className="w-4 h-4 text-slate-400" />
+                  <span>Settings</span>
                 </Link>
                 <button
                   onClick={handleSignOut}

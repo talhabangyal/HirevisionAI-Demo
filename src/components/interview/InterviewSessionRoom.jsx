@@ -9,6 +9,7 @@ export default function InterviewSessionRoom({ interview, deviceConfig, onFinish
   const prevFrameRef = useRef(null);
   const streamRef = useRef(null);
   const motionStrikesRef = useRef(0);
+  const falseStrikesRef = useRef(0);
   const startedAtRef = useRef(Date.now());
   const terminatedRef = useRef(false);
   const submittedRef = useRef(false);
@@ -37,11 +38,14 @@ export default function InterviewSessionRoom({ interview, deviceConfig, onFinish
   const [secondsLeft, setSecondsLeft] = useState((interview?.durationMinutes || 20) * 60);
   const [motionScore, setMotionScore] = useState(0);
   const [motionStrikes, setMotionStrikes] = useState(0);
+  const [falseStrikes, setFalseStrikes] = useState(0);
   const [warningBanner, setWarningBanner] = useState('');
   const [terminatedReason, setTerminatedReason] = useState('');
   const [completedState, setCompletedState] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [isFullscreen, setIsFullscreen] = useState(true);
+  const [isFullscreen, setIsFullscreen] = useState(
+    typeof document !== 'undefined' ? Boolean(document.fullscreenElement) : true
+  );
   const [isListeningSpeech, setIsListeningSpeech] = useState(false);
 
   const sessionCode = interview?.interviewCode || interview?.id;
@@ -95,34 +99,49 @@ export default function InterviewSessionRoom({ interview, deviceConfig, onFinish
     let active = true;
 
     async function startSession() {
+      const desktopClient =
+        typeof window !== 'undefined' &&
+        sessionStorage.getItem('hv_desktop_client') === '1';
+
       try {
-        await fetch(`/api/interview/${encodeURIComponent(sessionCode)}`, {
+        const res = await fetch(`/api/interview/${encodeURIComponent(sessionCode)}`, {
           method: 'POST',
+          credentials: 'include',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             action: 'start',
             token: interview.accessToken,
+            desktopClient,
           }),
         });
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          if (active && data?.error) {
+            terminatedRef.current = true;
+            setTerminatedReason(data.error);
+            return;
+          }
+        }
       } catch {
         // Continue locally if offline
       }
 
-      if (!document.fullscreenElement) {
+      if (document.fullscreenElement) {
+        if (active) {
+          setIsFullscreen(true);
+          fullscreenArmedRef.current = true;
+        }
+      } else {
         try {
           await document.documentElement.requestFullscreen();
+          if (active) {
+            setIsFullscreen(true);
+            fullscreenArmedRef.current = true;
+          }
         } catch {
-          setIsFullscreen(false);
+          if (active) setIsFullscreen(false);
         }
       }
-
-      // Give 1.2s grace period for fullscreen transition before enforcing exit termination
-      setTimeout(() => {
-        if (active) {
-          fullscreenArmedRef.current = true;
-          setIsFullscreen(Boolean(document.fullscreenElement));
-        }
-      }, 1200);
     }
 
     startSession();
@@ -163,14 +182,28 @@ export default function InterviewSessionRoom({ interview, deviceConfig, onFinish
     };
   }, [reportFlag]);
 
-  // 3. Disable Copy, Paste, Cut, Context Menu & Shortcut Keys (Written + Global Lockdown)
+  // 3. Strict Keyboard Allowlist (ONLY A-Z, 0-9, Enter, Spacebar, Shift, CapsLock) & 3-Strike Termination
   useEffect(() => {
+    const registerFalseActivity = (flagType, reason) => {
+      if (terminatedRef.current || submittedRef.current) return;
+      falseStrikesRef.current += 1;
+      const count = falseStrikesRef.current;
+      setFalseStrikes(count);
+      const shouldTerminate = count >= 3;
+      reportFlag(
+        flagType,
+        shouldTerminate
+          ? `${reason} (Strike 3/3 — Interview automatically terminated.)`
+          : `Strike ${count}/3: ${reason}`,
+        shouldTerminate
+      );
+    };
+
     const blockClipboard = (e) => {
       e.preventDefault();
-      reportFlag(
+      registerFalseActivity(
         'COPY_PASTE',
-        `Blocked restricted clipboard action (${e.type}) during interview.`,
-        false
+        `Restricted clipboard action (${e.type}) attempted during interview.`
       );
     };
 
@@ -178,38 +211,41 @@ export default function InterviewSessionRoom({ interview, deviceConfig, onFinish
       e.preventDefault();
     };
 
-    const blockShortcuts = (e) => {
-      const key = e.key?.toLowerCase();
-      const isCtrlOrMeta = e.ctrlKey || e.metaKey;
-      const blockedCombo =
-        (isCtrlOrMeta && ['c', 'v', 'x', 'a', 'u', 's', 'p', 'i', 'j'].includes(key)) ||
-        (e.ctrlKey && e.shiftKey && ['i', 'j', 'c'].includes(key)) ||
-        key === 'f12' ||
-        key === 'printscreen';
+    const isAllowedInterviewKey = (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return false;
+      const k = e.key;
+      if (/^[a-zA-Z]$/.test(k)) return true; // Alphabet keys
+      if (/^[0-9]$/.test(k)) return true; // Numeric keys (top row & numpad)
+      if (k === 'Enter' || k === ' ' || e.code === 'Space') return true; // Enter & Spacebar
+      if (k === 'Shift' || k === 'CapsLock') return true; // Shift & Caps Lock
+      return false;
+    };
 
-      if (blockedCombo) {
-        e.preventDefault();
-        e.stopPropagation();
-        reportFlag(
-          'SHORTCUT_ATTEMPT',
-          `Blocked restricted keyboard shortcut (${e.ctrlKey ? 'Ctrl+' : ''}${e.metaKey ? 'Cmd+' : ''}${e.shiftKey ? 'Shift+' : ''}${e.key}).`,
-          false
-        );
-      }
+    const blockDisallowedKeys = (e) => {
+      if (isAllowedInterviewKey(e)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.repeat) return;
+
+      const label = `${e.ctrlKey ? 'Ctrl+' : ''}${e.metaKey ? 'Cmd+' : ''}${e.altKey ? 'Alt+' : ''}${e.key || e.code}`;
+      registerFalseActivity(
+        'SHORTCUT_ATTEMPT',
+        `Disallowed key pressed (${label}). Only Alphabet, Numeric, Enter, Spacebar, Shift, and Caps Lock keys are permitted.`
+      );
     };
 
     document.addEventListener('copy', blockClipboard);
     document.addEventListener('paste', blockClipboard);
     document.addEventListener('cut', blockClipboard);
     document.addEventListener('contextmenu', blockContextMenu);
-    window.addEventListener('keydown', blockShortcuts, true);
+    window.addEventListener('keydown', blockDisallowedKeys, true);
 
     return () => {
       document.removeEventListener('copy', blockClipboard);
       document.removeEventListener('paste', blockClipboard);
       document.removeEventListener('cut', blockClipboard);
       document.removeEventListener('contextmenu', blockContextMenu);
-      window.removeEventListener('keydown', blockShortcuts, true);
+      window.removeEventListener('keydown', blockDisallowedKeys, true);
     };
   }, [reportFlag]);
 
@@ -273,21 +309,25 @@ export default function InterviewSessionRoom({ interview, deviceConfig, onFinish
             const motionPct = Math.round((changedPixels / totalPixels) * 100);
             setMotionScore(motionPct);
 
-            // Detect excessive false/anomalous motion (> 42% frame displacement sustained 3 times)
+            // Detect excessive false/anomalous motion (> 42% frame displacement)
             if (motionPct >= 42) {
               motionStrikesRef.current += 1;
               setMotionStrikes(motionStrikesRef.current);
+              falseStrikesRef.current += 1;
+              const totalStrikes = falseStrikesRef.current;
+              setFalseStrikes(totalStrikes);
+              const shouldTerminate = totalStrikes >= 3 || motionStrikesRef.current >= 3;
 
-              if (motionStrikesRef.current >= 3) {
+              if (shouldTerminate) {
                 reportFlag(
                   'FALSE_MOTION',
-                  `Sustained false/anomalous camera motion detected (${motionPct}% frame delta across 3 consecutive checks). Interview automatically terminated.`,
+                  `Sustained false/anomalous camera motion detected (${motionPct}% frame delta, Strike ${totalStrikes}/3). Interview automatically terminated.`,
                   true
                 );
               } else {
                 reportFlag(
                   'FALSE_MOTION',
-                  `Warning (${motionStrikesRef.current}/3): Excessive sudden camera movement detected (${motionPct}%). Stay centered on screen.`,
+                  `Strike ${totalStrikes}/3: Excessive sudden camera movement detected (${motionPct}%). Stay centered on screen.`,
                   false
                 );
               }
@@ -486,13 +526,32 @@ export default function InterviewSessionRoom({ interview, deviceConfig, onFinish
         </div>
 
         <div className="flex items-center gap-3">
+          <div
+            className={`px-3 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 ${
+              falseStrikes > 0
+                ? 'bg-red-500/20 border-red-500/40 text-red-300'
+                : 'bg-slate-800 border-slate-700 text-slate-300'
+            }`}
+          >
+            <Icon icon="solar:shield-warning-bold" className="w-3.5 h-3.5 text-[#FF5412]" />
+            <span>Strikes: {falseStrikes}/3</span>
+          </div>
+
           {!isFullscreen && (
             <button
               type="button"
-              onClick={() => document.documentElement.requestFullscreen?.().catch(() => {})}
+              onClick={() => {
+                document.documentElement
+                  .requestFullscreen?.()
+                  .then(() => {
+                    setIsFullscreen(true);
+                    fullscreenArmedRef.current = true;
+                  })
+                  .catch(() => {});
+              }}
               className="px-3 py-1.5 rounded-lg bg-[#FF5412] text-white text-xs font-bold cursor-pointer"
             >
-              Re-enter Fullscreen Now
+              Enter Fullscreen Now
             </button>
           )}
 

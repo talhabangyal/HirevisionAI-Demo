@@ -74,6 +74,34 @@ int LockdownManager::launchLockedWebView(const std::string& targetUrl) {
         NSURL* url = [NSURL URLWithString:[NSString stringWithUTF8String:targetUrl.c_str()]];
         [webView loadRequest:[NSURLRequest requestWithURL:url]];
 
+        // Strict keyboard allowlist: ONLY A-Z, 0-9, Enter, Spacebar, Shift, and Caps Lock
+        [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskKeyDown
+                                              handler:^NSEvent*(NSEvent* event) {
+            NSEventModifierFlags mods = event.modifierFlags & (
+                NSEventModifierFlagCommand |
+                NSEventModifierFlagControl |
+                NSEventModifierFlagOption
+            );
+            if (mods != 0) {
+                return nil;
+            }
+            unsigned short kc = event.keyCode;
+            // Return (36), Numpad Enter (76), Space (49), CapsLock (57), LShift (56), RShift (60)
+            if (kc == 36 || kc == 76 || kc == 49 || kc == 57 || kc == 56 || kc == 60) {
+                return event;
+            }
+            NSString* chars = event.charactersIgnoringModifiers;
+            if (chars.length == 1) {
+                unichar ch = [chars characterAtIndex:0];
+                BOOL isAlpha = (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z');
+                BOOL isDigit = (ch >= '0' && ch <= '9');
+                if (isAlpha || isDigit) {
+                    return event;
+                }
+            }
+            return nil;
+        }];
+
         [window setContentView:webView];
         [window makeKeyAndOrderFront:nil];
         [NSApp activateIgnoringOtherApps:YES];

@@ -118,10 +118,27 @@ export default function SetupIdentityRoomCheck({
   const handleConfirmAndStart = async () => {
     setSaving(true);
     setError('');
+
+    // Request fullscreen SYNCHRONOUSLY inside the user click gesture before any await!
+    let fsPromise = Promise.resolve();
+    try {
+      const elem = document.documentElement;
+      if (!document.fullscreenElement) {
+        if (elem.requestFullscreen) {
+          fsPromise = elem.requestFullscreen().catch(() => {});
+        } else if (elem.webkitRequestFullscreen) {
+          fsPromise = Promise.resolve(elem.webkitRequestFullscreen()).catch(() => {});
+        }
+      }
+    } catch {
+      // Fullscreen lock fallback will also prompt inside InterviewSessionRoom
+    }
+
     try {
       // Persist verification proofs to PostgreSQL via Prisma API
       await fetch(`/api/interview/${encodeURIComponent(interview.interviewCode || interview.id)}`, {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'verify',
@@ -131,25 +148,15 @@ export default function SetupIdentityRoomCheck({
         }),
       });
 
+      await fsPromise;
+
       // Release setup camera so the fullscreen interview engine can claim clean tracks
       if (streamRef.current) {
         streamRef.current.getTracks().forEach((t) => t.stop());
       }
 
-      // Request fullscreen directly inside the user click gesture!
-      try {
-        const elem = document.documentElement;
-        if (elem.requestFullscreen) {
-          await elem.requestFullscreen();
-        } else if (elem.webkitRequestFullscreen) {
-          await elem.webkitRequestFullscreen();
-        }
-      } catch {
-        // Fullscreen lock will also be enforced inside InterviewSessionRoom
-      }
-
       onStartInterview({ idCardCapture, roomScanCapture });
-    } catch (err) {
+    } catch {
       setError('Failed to save verification records. Please try again.');
       setSaving(false);
     }

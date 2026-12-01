@@ -21,22 +21,27 @@ const std::vector<std::string> kBlockedLinuxApps = {
 };
 
 gboolean onKeyPress(GtkWidget*, GdkEventKey* event, gpointer) {
-    const bool ctrl = (event->state & GDK_CONTROL_MASK) != 0;
-    const bool alt = (event->state & GDK_MOD1_MASK) != 0;
+    const bool hasDisallowedModifier =
+        (event->state & (GDK_CONTROL_MASK | GDK_MOD1_MASK | GDK_SUPER_MASK | GDK_META_MASK)) != 0;
+    if (hasDisallowedModifier) {
+        return TRUE;
+    }
 
-    // Block Alt+Tab, Alt+F4, Ctrl+C/V/X, PrintScreen, F12
-    if (alt && (event->keyval == GDK_KEY_Tab || event->keyval == GDK_KEY_F4)) {
-        return TRUE;
+    const guint k = event->keyval;
+    const bool isAlpha = (k >= GDK_KEY_a && k <= GDK_KEY_z) || (k >= GDK_KEY_A && k <= GDK_KEY_Z);
+    const bool isDigit = (k >= GDK_KEY_0 && k <= GDK_KEY_9) || (k >= GDK_KEY_KP_0 && k <= GDK_KEY_KP_9);
+    const bool isControlAllowed =
+        k == GDK_KEY_Return ||
+        k == GDK_KEY_KP_Enter ||
+        k == GDK_KEY_space ||
+        k == GDK_KEY_Shift_L ||
+        k == GDK_KEY_Shift_R ||
+        k == GDK_KEY_Caps_Lock;
+
+    if (isAlpha || isDigit || isControlAllowed) {
+        return FALSE;
     }
-    if (ctrl && (event->keyval == GDK_KEY_c || event->keyval == GDK_KEY_C ||
-                 event->keyval == GDK_KEY_v || event->keyval == GDK_KEY_V ||
-                 event->keyval == GDK_KEY_x || event->keyval == GDK_KEY_X)) {
-        return TRUE;
-    }
-    if (event->keyval == GDK_KEY_Print || event->keyval == GDK_KEY_F12) {
-        return TRUE;
-    }
-    return FALSE;
+    return TRUE;
 }
 
 } // namespace
