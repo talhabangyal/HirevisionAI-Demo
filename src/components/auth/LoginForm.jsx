@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Icon } from '@iconify/react';
 
-export default function LoginForm() {
+export default function LoginForm({ initialNext = '', authRequired = false }) {
   const router = useRouter();
   const [mode, setMode] = useState('login'); // 'login' | 'register'
   const [firstName, setFirstName] = useState('');
@@ -42,7 +42,17 @@ export default function LoginForm() {
         return;
       }
 
-      router.push(data.redirectTo || '/company/dashboard');
+      // Respect requested safe next path if permitted by role
+      const role = data.user?.role;
+      let target = data.redirectTo || '/company/dashboard';
+      if (initialNext) {
+        const isCompanyTarget = initialNext === '/company' || initialNext.startsWith('/company/');
+        if (!(role === 'CANDIDATE' && isCompanyTarget)) {
+          target = initialNext;
+        }
+      }
+
+      router.push(target);
       router.refresh();
     } catch {
       setError('Unable to reach authentication server.');
@@ -91,6 +101,13 @@ export default function LoginForm() {
           Register Company
         </button>
       </div>
+
+      {authRequired && !error && (
+        <div className="mb-4 p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-medium flex items-center gap-2">
+          <Icon icon="solar:shield-keyhole-bold" className="w-4 h-4 shrink-0 text-[#FF5412]" />
+          <span>Authentication required. Sign in with a verified account to access that panel.</span>
+        </div>
+      )}
 
       {error && (
         <div className="mb-4 p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-medium flex items-center gap-2">

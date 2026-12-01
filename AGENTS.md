@@ -97,6 +97,7 @@ Recreated the landing page based on the user-provided reference design, fully cu
   - Multi-tenant production schema supporting 4 roles: `ADMIN`, `COMPANY`, `REVIEWER`, and `CANDIDATE`.
   - Explicit company linkage: `CandidateProfile.companyId` and `ReviewerProfile.companyId` bind every candidate and reviewer to their `Company`.
   - Password encryption with `bcryptjs` and stateless session authentication via `jsonwebtoken` (HTTP-only cookies + Bearer support) configured in `.env` / `.env.example`.
+  - Strict backend JWT route protection via Next.js 16 `src/proxy.js`, Server Component layouts (`src/app/company/layout.js`, `src/app/interview/layout.js`), and API role/ownership guards (`requireRole`) blocking unauthenticated access to `/company/*`, `/interview/*`, `/api/company/*`, `/api/interview/*`, and `/api/upload-*`.
   - SMTP email utility (`src/components/db/mailer.js`) with `EmailLog` tracking ready for SMTP integration.
   - All dummy data removed across company portal, auth, and marketing forms; wired directly to PostgreSQL API routes (`/api/auth/*`, `/api/company/*`, `/api/interview/*`, `/api/demo-requests`, `/api/contact`).
 - **Candidate Proctored Interview Room** (`src/app/interview/`, `src/app/interview/[id]/`, `src/components/interview/`):

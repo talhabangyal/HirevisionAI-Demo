@@ -1,8 +1,12 @@
 import { NextResponse } from 'next/server';
 import fs from 'fs/promises';
 import path from 'path';
+import { requireRole } from '@/components/db';
 
 export async function POST(request) {
+  const { error } = await requireRole(['ADMIN', 'COMPANY', 'REVIEWER'], request);
+  if (error) return error;
+
   try {
     const formData = await request.formData();
     const file = formData.get('file');

@@ -5,10 +5,15 @@ export const metadata = {
   description: 'Log in to your HireVision AI account to manage automated interviews, screen candidates, and view assessment scorecards.',
 };
 
-export default function LoginPage() {
+export default async function LoginPage({ searchParams }) {
+  const sp = await searchParams;
+  const rawNext = typeof sp?.next === 'string' ? sp.next : '';
+  const initialNext = rawNext.startsWith('/') && !rawNext.startsWith('//') ? rawNext : '';
+  const authRequired = sp?.reason === 'auth_required';
+
   return (
     <AuthLayout>
-      <LoginForm />
+      <LoginForm initialNext={initialNext} authRequired={authRequired} />
     </AuthLayout>
   );
 }

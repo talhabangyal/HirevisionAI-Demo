@@ -1,12 +1,18 @@
 import { NextResponse } from 'next/server';
-import { prisma, getAuthSession } from '@/components/db';
+import { prisma, requireRole } from '@/components/db';
 
 /**
- * Candidate Interview Lookup API:
- * - Lookup by ?code=int-... or ?token=<accessToken>
- * - Or if authenticated as CANDIDATE, returns their assigned interviews linked to their company
+ * Candidate / Portal Interview Lookup API (Strictly requires backend-verified JWT):
+ * - Lookup by ?code=int-... or ?token=<accessToken> (scoped to candidate ownership or company tenancy)
+ * - Or returns the authenticated CANDIDATE's assigned interviews linked to their company
  */
 export async function GET(request) {
+  const { error, session } = await requireRole(
+    ['ADMIN', 'COMPANY', 'REVIEWER', 'CANDIDATE'],
+    request
+  );
+  if (error) return error;
+
   try {
     const { searchParams } = new URL(request.url);
     const code = searchParams.get('code')?.trim();
@@ -17,7 +23,9 @@ export async function GET(request) {
         where: code ? { interviewCode: code } : { accessToken: token },
         include: {
           company: { select: { id: true, name: true, logoUrl: true } },
-          candidate: { include: { user: { select: { firstName: true, lastName: true, email: true } } } },
+          candidate: {
+            include: { user: { select: { firstName: true, lastName: true, email: true } } },
+          },
           questions: { orderBy: { orderIndex: 'asc' } },
         },
       });
@@ -29,12 +37,28 @@ export async function GET(request) {
         );
       }
 
-      return NextResponse.json({ interview });
-    }
+      // Enforce ownership / multi-tenant isolation
+      if (
+        session.role === 'CANDIDATE' &&
+        interview.candidateId !== session.candidateProfile?.id
+      ) {
+        return NextResponse.json(
+          { error: 'Forbidden: This interview is assigned to a different candidate.' },
+          { status: 403 }
+        );
+      }
 
-    const session = await getAuthSession(request);
-    if (!session) {
-      return NextResponse.json({ interviews: [] });
+      if (
+        (session.role === 'COMPANY' || session.role === 'REVIEWER') &&
+        interview.companyId !== session.companyId
+      ) {
+        return NextResponse.json(
+          { error: 'Forbidden: This interview belongs to another company.' },
+          { status: 403 }
+        );
+      }
+
+      return NextResponse.json({ interview });
     }
 
     if (session.role === 'CANDIDATE' && session.candidateProfile) {
@@ -45,6 +69,19 @@ export async function GET(request) {
           questions: { orderBy: { orderIndex: 'asc' } },
         },
         orderBy: { createdAt: 'desc' },
+      });
+      return NextResponse.json({ interviews });
+    }
+
+    if ((session.role === 'COMPANY' || session.role === 'REVIEWER') && session.companyId) {
+      const interviews = await prisma.interview.findMany({
+        where: { companyId: session.companyId },
+        include: {
+          company: { select: { id: true, name: true, logoUrl: true } },
+          questions: { orderBy: { orderIndex: 'asc' } },
+        },
+        orderBy: { createdAt: 'desc' },
+        take: 25,
       });
       return NextResponse.json({ interviews });
     }

@@ -121,7 +121,7 @@ export default function AboutView({ onOpenDemo }) {
                 OUR MISSION & PURPOSE
               </span>
               <h2 className="text-2xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
-                Recruiting shouldn't take weeks of calendar coordination.
+                Recruiting shouldn&apos;t take weeks of calendar coordination.
               </h2>
               <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
                 Modern enterprise talent acquisition teams receive thousands of applicants per open requisition. Traditional resume keyword filters miss top talent, while manual 30-minute screening calls drain hundreds of recruiter hours each month.

@@ -1,6 +1,28 @@
 import { NextResponse } from 'next/server';
 import crypto from 'crypto';
-import { prisma } from '@/components/db';
+import { prisma, requireRole } from '@/components/db';
+
+function assertInterviewAccess(session, interview) {
+  if (session.role === 'ADMIN') return null;
+
+  if (session.role === 'CANDIDATE') {
+    if (interview.candidateId !== session.candidateProfile?.id) {
+      return NextResponse.json(
+        { error: 'Forbidden: You are not assigned to this interview session.' },
+        { status: 403 }
+      );
+    }
+    return null;
+  }
+
+  if (interview.companyId !== session.companyId) {
+    return NextResponse.json(
+      { error: 'Forbidden: This interview belongs to a different company.' },
+      { status: 403 }
+    );
+  }
+  return null;
+}
 
 async function findInterviewByIdOrCode(idOrCode) {
   return prisma.interview.findFirst({
@@ -21,6 +43,12 @@ async function findInterviewByIdOrCode(idOrCode) {
 }
 
 export async function GET(request, { params }) {
+  const { error, session } = await requireRole(
+    ['ADMIN', 'COMPANY', 'REVIEWER', 'CANDIDATE'],
+    request
+  );
+  if (error) return error;
+
   try {
     const { id } = await params;
     const { searchParams } = new URL(request.url);
@@ -30,6 +58,9 @@ export async function GET(request, { params }) {
     if (!interview) {
       return NextResponse.json({ error: 'Interview session not found.' }, { status: 404 });
     }
+
+    const accessErr = assertInterviewAccess(session, interview);
+    if (accessErr) return accessErr;
 
     if (token && interview.accessToken !== token) {
       return NextResponse.json({ error: 'Invalid interview access token.' }, { status: 403 });
@@ -43,6 +74,12 @@ export async function GET(request, { params }) {
 }
 
 export async function POST(request, { params }) {
+  const { error, session } = await requireRole(
+    ['ADMIN', 'COMPANY', 'REVIEWER', 'CANDIDATE'],
+    request
+  );
+  if (error) return error;
+
   try {
     const { id } = await params;
     const body = await request.json();
@@ -52,6 +89,9 @@ export async function POST(request, { params }) {
     if (!interview) {
       return NextResponse.json({ error: 'Interview session not found.' }, { status: 404 });
     }
+
+    const accessErr = assertInterviewAccess(session, interview);
+    if (accessErr) return accessErr;
 
     if (token && interview.accessToken !== token) {
       return NextResponse.json({ error: 'Invalid interview access token.' }, { status: 403 });
