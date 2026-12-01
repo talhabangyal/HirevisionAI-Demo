@@ -1,5 +1,7 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  compress: true,
+  poweredByHeader: false,
   serverExternalPackages: [
     '@prisma/client',
     '@prisma/adapter-pg',
@@ -8,7 +10,11 @@ const nextConfig = {
     'jsonwebtoken',
     'nodemailer',
   ],
+  experimental: {
+    optimizePackageImports: ['@iconify/react', 'lucide-react'],
+  },
   images: {
+    formats: ['image/avif', 'image/webp'],
     remotePatterns: [
       {
         protocol: 'https',

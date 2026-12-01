@@ -9,6 +9,8 @@ import {
   INTERVIEW_DURATIONS,
   HIREVISION_PRODUCTS,
 } from './interviewUtils';
+import { apiFetch } from '@/components/common/apiFetch';
+import { SkeletonBlock } from '@/components/common/Skeletons';
 
 function InterviewFormDialog({ onClose, onSave }) {
   const [candidates, setCandidates] = useState([]);
@@ -32,16 +34,20 @@ function InterviewFormDialog({ onClose, onSave }) {
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
-    fetch('/api/company/candidates')
-      .then((res) => (res.ok ? res.json() : { candidates: [] }))
-      .then((data) => {
-        const list = (data.candidates || []).filter((c) => c.status === 'active');
-        setCandidates(list);
-        const matching = list.filter((c) => c.position === 'AI Developer');
-        setSelectedCandidateIds(matching.map((c) => c.id));
-      })
-      .catch(() => setCandidates([]))
-      .finally(() => setLoadingCandidates(false));
+    let active = true;
+    apiFetch('/api/company/candidates').then((res) => {
+      if (!active) return;
+      const list = (res.ok ? res.data?.candidates || [] : []).filter(
+        (c) => c.status === 'active'
+      );
+      setCandidates(list);
+      const matching = list.filter((c) => c.position === 'AI Developer');
+      setSelectedCandidateIds(matching.map((c) => c.id));
+      setLoadingCandidates(false);
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const matchingCandidates = candidates.filter((c) => c.position === position);
@@ -205,7 +211,11 @@ function InterviewFormDialog({ onClose, onSave }) {
             </div>
 
             {loadingCandidates ? (
-              <p className="text-xs text-slate-400 py-4 text-center">Loading company candidates...</p>
+              <div className="space-y-2 py-2">
+                {[0, 1, 2].map((idx) => (
+                  <SkeletonBlock key={idx} className="h-12 w-full rounded-xl" />
+                ))}
+              </div>
             ) : matchingCandidates.length === 0 ? (
               <p className="text-xs text-slate-500 py-4 text-center">
                 No active candidates found for &quot;{position}&quot;. Add candidates in the Candidates page first.

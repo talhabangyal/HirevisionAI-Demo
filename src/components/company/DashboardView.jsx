@@ -1,28 +1,33 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { Icon } from '@iconify/react';
+import { apiFetch } from '@/components/common/apiFetch';
+import { CompanyDashboardSkeleton } from '@/components/common/Skeletons';
 
 export default function DashboardView() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  useEffect(() => {
-    fetch('/api/company/dashboard')
-      .then(async (res) => {
-        const json = await res.json();
-        if (!res.ok) {
-          setError(json.error || 'Sign in with a Company account to view live analytics.');
-          return;
-        }
-        setData(json);
-      })
-      .catch(() => setError('Unable to reach database API.'))
-      .finally(() => setLoading(false));
+  const loadDashboard = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    const res = await apiFetch('/api/company/dashboard');
+    if (res.aborted) return;
+    if (!res.ok) {
+      setError(res.error || 'Failed to load live analytics.');
+    } else {
+      setData(res.data);
+    }
+    setLoading(false);
   }, []);
+
+  useEffect(() => {
+    loadDashboard();
+  }, [loadDashboard]);
 
   const stats = data?.stats || {
     totalCandidates: 0,
@@ -105,12 +110,20 @@ export default function DashboardView() {
       {error && (
         <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold flex items-center justify-between gap-3">
           <span>{error}</span>
-          <Link href="/auth/login" className="text-[#1646E5] font-bold hover:underline shrink-0">
-            Log In →
-          </Link>
+          <button
+            type="button"
+            onClick={loadDashboard}
+            className="px-3 py-1.5 rounded-lg bg-amber-600 text-white text-xs font-bold hover:bg-amber-700 cursor-pointer shrink-0"
+          >
+            Retry
+          </button>
         </div>
       )}
 
+      {loading ? (
+        <CompanyDashboardSkeleton />
+      ) : (
+        <>
       {/* Top 4 KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
         <div className="p-5 rounded-3xl bg-white border border-slate-200/80 shadow-xs space-y-1">
@@ -252,6 +265,8 @@ export default function DashboardView() {
           </div>
         </div>
       </div>
+        </>
+      )}
     </div>
   );
 }

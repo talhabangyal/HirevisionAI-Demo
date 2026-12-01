@@ -5,48 +5,23 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { Icon } from '@iconify/react';
+import { useCompanySession } from './CompanySessionContext';
+import { apiFetch } from '@/components/common/apiFetch';
 
 export default function CompanyHeader({
   onToggleMobileSidebar,
   searchPlaceholder = 'Search Candidate, Role, Interview ID...',
 }) {
   const router = useRouter();
+  const { user, company, notifications, setNotifications, refreshNotifications } =
+    useCompanySession();
+
   const [searchQuery, setSearchQuery] = useState('');
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
 
-  const [user, setUser] = useState(null);
-  const [company, setCompany] = useState(null);
-  const [notifications, setNotifications] = useState([]);
-
   const notifRef = useRef(null);
   const profileRef = useRef(null);
-
-  const loadHeaderData = () => {
-    fetch('/api/auth/me', { credentials: 'include', cache: 'no-store' })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (data?.user) setUser(data.user);
-        if (data?.company) setCompany(data.company);
-      })
-      .catch(() => {});
-
-    fetch('/api/company/notifications', { credentials: 'include', cache: 'no-store' })
-      .then((res) => (res.ok ? res.json() : { notifications: [] }))
-      .then((data) => {
-        if (Array.isArray(data.notifications)) {
-          setNotifications(data.notifications.slice(0, 4));
-        }
-      })
-      .catch(() => {});
-  };
-
-  useEffect(() => {
-    loadHeaderData();
-    const handleRefresh = () => loadHeaderData();
-    window.addEventListener('hv_company_updated', handleRefresh);
-    return () => window.removeEventListener('hv_company_updated', handleRefresh);
-  }, []);
 
   useEffect(() => {
     function handleClickOutside(event) {
@@ -61,26 +36,34 @@ export default function CompanyHeader({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
+  const handleToggleNotifications = () => {
+    const nextOpen = !notificationsOpen;
+    setNotificationsOpen(nextOpen);
+    if (nextOpen) {
+      refreshNotifications();
+    }
+  };
+
   const handleMarkAllRead = async () => {
-    try {
-      await fetch('/api/company/notifications', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ markAllRead: true }),
-      });
+    const res = await apiFetch('/api/company/notifications', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ markAllRead: true }),
+    });
+    if (res.ok) {
       setNotifications((prev) => prev.map((n) => ({ ...n, isUnread: false })));
-    } catch {}
+    }
   };
 
   const handleSignOut = async () => {
-    await fetch('/api/auth/logout', { method: 'POST' });
+    await apiFetch('/api/auth/logout', { method: 'POST', skipAuthRedirect: true });
     setProfileOpen(false);
     router.push('/auth/login');
     router.refresh();
   };
 
   const hasUnread = notifications.some((n) => n.isUnread);
-  const displayName = user ? `${user.firstName} ${user.lastName}` : 'Loading...';
+  const displayName = user ? `${user.firstName} ${user.lastName}` : 'Workspace User';
   const displayRole = user ? user.jobTitle || company?.name || user.role : '';
   const displayEmail = user?.email || '';
   const avatarSrc = user?.avatarUrl || '/company-profile/company-avatar-1.svg';
@@ -128,7 +111,7 @@ export default function CompanyHeader({
         {/* Notifications Dropdown */}
         <div className="relative" ref={notifRef}>
           <button
-            onClick={() => setNotificationsOpen((o) => !o)}
+            onClick={handleToggleNotifications}
             className="w-9 h-9 rounded-full hover:bg-slate-100 flex items-center justify-center relative cursor-pointer"
             aria-label="Notifications"
           >
@@ -158,7 +141,7 @@ export default function CompanyHeader({
                     No notifications yet.
                   </p>
                 ) : (
-                  notifications.map((n) => (
+                  notifications.slice(0, 4).map((n) => (
                     <div
                       key={n.id}
                       className={`p-3.5 flex items-start gap-3 ${n.isUnread ? 'bg-blue-50/40' : ''}`}

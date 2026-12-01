@@ -70,3 +70,32 @@
 .animate-ribbon-shine {
   animation: ribbonShine 5s ease-in-out infinite;
 }
+
+/* Lightweight GPU-accelerated skeleton shimmer */
+@keyframes hvSkeletonShimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.hv-skeleton {
+  background: linear-gradient(90deg, #e9eef7 25%, #f5f8ff 50%, #e9eef7 75%);
+  background-size: 200% 100%;
+  animation: hvSkeletonShimmer 1.45s ease-in-out infinite;
+}
+
+.hv-skeleton-dark {
+  background: linear-gradient(90deg, #1e293b 25%, #334155 50%, #1e293b 75%);
+  background-size: 200% 100%;
+  animation: hvSkeletonShimmer 1.45s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hv-skeleton,
+  .hv-skeleton-dark {
+    animation: none;
+  }
+}

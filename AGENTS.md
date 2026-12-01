@@ -112,12 +112,23 @@ Recreated the landing page based on the user-provided reference design, fully cu
 - **Cross-Platform Installable C++17 Desktop Lockdown Client** (`desktop-app/`):
   - Native compiled Windows x64 executable `desktop-app/HireVisionLockdown-Windows-x64.exe` (MSVC C++17 + `WH_KEYBOARD_LL` + Toolhelp32 + `--install-protocol` Registry handler + Edge fullscreen kiosk), plus Universal macOS (`CMAKE_OSX_ARCHITECTURES "arm64;x86_64"` for Apple Silicon & Intel `.dmg` + `Info.plist.in` + Cocoa/WKWebView) and Linux (`.deb` + `hirevision-lockdown.desktop` + GTK3/WebKitGTK + `/proc` audit), launching into `/auth/login?mode=interview` with separate downloadable platform links (`/api/desktop-download?platform=windows|macos|linux`).
 
-### 6. File Organization & Cleanup
+### 6. Performance Optimization, Resilient API Client & Skeleton Loading
+- **Next.js Bundle & Prisma Optimization** (`next.config.mjs`, `src/components/db/prisma.js`, `src/components/db/auth.js`):
+  - Configured `compress: true`, `poweredByHeader: false`, `serverExternalPackages` for Prisma/pg/bcrypt/jwt/nodemailer, `optimizePackageImports` for `@iconify/react` & `lucide-react`, and AVIF/WebP image formats.
+  - Replaced `Proxy` + per-call `.env` disk reads in `src/components/db/prisma.js` with a direct pooled `PrismaClient` singleton (`max: 10` connections).
+  - Optimized `getAuthSession` / `requireRole` to use selective Prisma `select` projections instead of 4-table full joins on every request.
+- **Zero-Waterfall Company Portal Session** (`src/components/company/CompanySessionContext.jsx`, `src/app/company/layout.js`):
+  - SSR-verified `user` and `company` are injected once from `src/app/company/layout.js` into `CompanySessionProvider`, rendering real company logo, user name, and notifications across `CompanyHeader`, `CompanySidebar`, and `ProfileView` immediately without redundant `/api/auth/me` waterfalls.
+- **Resilient API Fetching & Pure-CSS Skeleton Loaders** (`src/components/common/apiFetch.js`, `src/components/common/Skeletons.jsx`, `src/app/loading.js`, `src/app/company/loading.js`, `src/app/interview/loading.js`):
+  - Unified `apiFetch` with `credentials: 'include'`, `cache: 'no-store'`, safe JSON content-type checks, automatic single retry on transient errors, and 401 session redirect—eliminating false `"Unable to reach database API."` errors across all company and interview views.
+  - Added GPU-accelerated pure-CSS `.hv-skeleton` shimmer animations across public marketing routes, Company Portal shell & views (Dashboard, Candidates, Reviewers, Interviews, Profile, Subscription, Notifications), and the Candidate Interview Room.
+
+### 7. File Organization & Cleanup
 - Removed legacy unused components.
-- Modular component directories: `src/components/home/`, `src/components/company/`, `src/components/interview/`, `src/components/db/`, `src/components/pages/`, `src/components/product/`, `src/components/policies/`.
+- Modular component directories: `src/components/home/`, `src/components/common/`, `src/components/company/`, `src/components/interview/`, `src/components/db/`, `src/components/pages/`, `src/components/product/`, `src/components/policies/`.
 - Reusable `MarketingLayout` with unified navbar, footer, and demo booking popup.
 
-### 7. GitHub Integration
+### 8. GitHub Integration
 - Repository: `https://github.com/talhabangyal/HirevisionAI-Demo.git`.
 - Code synced and pushed to `main` branch after every single modification.
 - Project verified to build cleanly (`npm run build`) with zero errors.

@@ -4,6 +4,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 import { Icon } from '@iconify/react';
+import { useCompanySession } from './CompanySessionContext';
 
 export default function CompanySidebar({
   mobileOpen,
@@ -12,6 +13,8 @@ export default function CompanySidebar({
   onToggleExpanded,
 }) {
   const pathname = usePathname();
+  const { company } = useCompanySession();
+  const brandLogo = company?.logoUrl || '/logo/hirevision-logo.svg';
 
   const navItems = [
     {
@@ -93,8 +96,8 @@ export default function CompanySidebar({
                 title="Return to HireVision Homepage"
               >
                 <Image
-                  src="/logo/hirevision-logo.svg"
-                  alt="HireVision AI"
+                  src={brandLogo}
+                  alt={company?.name || 'HireVision AI'}
                   width={140}
                   height={32}
                   className="h-8 w-auto object-contain group-hover:opacity-90 transition-opacity"

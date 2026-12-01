@@ -35,7 +35,9 @@ export async function GET(request, { params }) {
 }
 
 export async function PATCH(request, { params }) {
-  const { error, session } = await requireRole(['ADMIN', 'COMPANY', 'REVIEWER'], request);
+  const { error, session } = await requireRole(['ADMIN', 'COMPANY', 'REVIEWER'], request, {
+    includeProfiles: true,
+  });
   if (error) return error;
 
   try {

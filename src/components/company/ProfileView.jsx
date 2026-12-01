@@ -4,6 +4,9 @@ import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { Icon } from '@iconify/react';
+import { apiFetch } from '@/components/common/apiFetch';
+import { CompanyProfileSkeleton } from '@/components/common/Skeletons';
+import { useCompanySession } from './CompanySessionContext';
 
 function normalizePersonal(data) {
   return {
@@ -34,19 +37,28 @@ function normalizeCompany(data) {
 }
 
 export default function ProfileView({ initialPersonal = null, initialCompany = null }) {
+  const {
+    user: sessionUser,
+    company: sessionCompany,
+    setUser: setSessionUser,
+    setCompany: setSessionCompany,
+  } = useCompanySession();
+  const seedPersonal = initialPersonal || sessionUser;
+  const seedCompany = initialCompany || sessionCompany;
+
   const [activeTab, setActiveTab] = useState('personal'); // 'personal' | 'company'
-  const [loading, setLoading] = useState(!initialPersonal);
+  const [loading, setLoading] = useState(!seedPersonal);
   const [error, setError] = useState('');
 
-  const [personal, setPersonal] = useState(() => normalizePersonal(initialPersonal));
-  const [tempPersonal, setTempPersonal] = useState(() => normalizePersonal(initialPersonal));
+  const [personal, setPersonal] = useState(() => normalizePersonal(seedPersonal));
+  const [tempPersonal, setTempPersonal] = useState(() => normalizePersonal(seedPersonal));
   const [isEditingPersonal, setIsEditingPersonal] = useState(false);
   const [personalSaved, setPersonalSaved] = useState(false);
   const [uploadingPersonal, setUploadingPersonal] = useState(false);
   const personalFileInputRef = useRef(null);
 
-  const [company, setCompany] = useState(() => normalizeCompany(initialCompany));
-  const [tempCompany, setTempCompany] = useState(() => normalizeCompany(initialCompany));
+  const [company, setCompany] = useState(() => normalizeCompany(seedCompany));
+  const [tempCompany, setTempCompany] = useState(() => normalizeCompany(seedCompany));
   const [isEditingCompany, setIsEditingCompany] = useState(false);
   const [companySaved, setCompanySaved] = useState(false);
   const [uploadingLogo, setUploadingLogo] = useState(false);
@@ -54,40 +66,27 @@ export default function ProfileView({ initialPersonal = null, initialCompany = n
 
   useEffect(() => {
     let active = true;
-    fetch('/api/company/profile', { credentials: 'include', cache: 'no-store' })
-      .then(async (res) => {
-        const contentType = res.headers.get('content-type') || '';
-        if (!contentType.includes('application/json')) {
-          throw new Error(`Unexpected response status (${res.status})`);
+    apiFetch('/api/company/profile').then((res) => {
+      if (!active || res.aborted) return;
+      if (!res.ok) {
+        if (!initialPersonal) {
+          setError(res.error || 'Failed to load authenticated profile.');
         }
-        const data = await res.json();
-        if (!active) return;
-        if (!res.ok) {
-          setError(data.error || 'Failed to load authenticated profile.');
-          return;
-        }
-        if (data.personal) {
-          const p = normalizePersonal(data.personal);
+      } else {
+        if (res.data?.personal) {
+          const p = normalizePersonal(res.data.personal);
           setPersonal(p);
           setTempPersonal(p);
         }
-        if (data.company) {
-          const c = normalizeCompany(data.company);
+        if (res.data?.company) {
+          const c = normalizeCompany(res.data.company);
           setCompany(c);
           setTempCompany(c);
         }
         setError('');
-      })
-      .catch((err) => {
-        if (!active) return;
-        // Only surface error if SSR didn't already load valid profile data
-        if (!initialPersonal) {
-          setError(err?.message || 'Failed to load profile from API.');
-        }
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
+      }
+      setLoading(false);
+    });
 
     return () => {
       active = false;
@@ -97,28 +96,23 @@ export default function ProfileView({ initialPersonal = null, initialCompany = n
   const handleSavePersonal = async (e) => {
     e.preventDefault();
     setError('');
-    try {
-      const res = await fetch('/api/company/profile', {
-        method: 'PATCH',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ section: 'personal', data: tempPersonal }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || 'Failed to update personal details.');
-        return;
-      }
-      const saved = normalizePersonal(data.personal || tempPersonal);
-      setPersonal(saved);
-      setTempPersonal(saved);
-      setIsEditingPersonal(false);
-      setPersonalSaved(true);
-      window.dispatchEvent(new Event('hv_company_updated'));
-      setTimeout(() => setPersonalSaved(false), 3000);
-    } catch {
-      setError('Failed to update personal details.');
+    const res = await apiFetch('/api/company/profile', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ section: 'personal', data: tempPersonal }),
+    });
+    if (!res.ok) {
+      setError(res.error || 'Failed to update personal details.');
+      return;
     }
+    const saved = normalizePersonal(res.data?.personal || tempPersonal);
+    setPersonal(saved);
+    setTempPersonal(saved);
+    setSessionUser(res.data?.personal || saved);
+    setIsEditingPersonal(false);
+    setPersonalSaved(true);
+    window.dispatchEvent(new Event('hv_company_updated'));
+    setTimeout(() => setPersonalSaved(false), 3000);
   };
 
   const handlePersonalAvatarUpload = async (e) => {
@@ -128,14 +122,12 @@ export default function ProfileView({ initialPersonal = null, initialCompany = n
     try {
       const formData = new FormData();
       formData.append('file', file);
-      const res = await fetch('/api/upload-company-avatar', {
+      const res = await apiFetch('/api/upload-company-avatar', {
         method: 'POST',
-        credentials: 'include',
         body: formData,
       });
-      const data = await res.json();
-      if (res.ok && data.filePath) {
-        setTempPersonal((prev) => ({ ...prev, avatarUrl: data.filePath }));
+      if (res.ok && res.data?.filePath) {
+        setTempPersonal((prev) => ({ ...prev, avatarUrl: res.data.filePath }));
       }
     } finally {
       setUploadingPersonal(false);
@@ -146,28 +138,23 @@ export default function ProfileView({ initialPersonal = null, initialCompany = n
   const handleSaveCompany = async (e) => {
     e.preventDefault();
     setError('');
-    try {
-      const res = await fetch('/api/company/profile', {
-        method: 'PATCH',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ section: 'company', data: tempCompany }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || 'Failed to update company details.');
-        return;
-      }
-      const saved = normalizeCompany(data.company || tempCompany);
-      setCompany(saved);
-      setTempCompany(saved);
-      setIsEditingCompany(false);
-      setCompanySaved(true);
-      window.dispatchEvent(new Event('hv_company_updated'));
-      setTimeout(() => setCompanySaved(false), 3000);
-    } catch {
-      setError('Failed to update company details.');
+    const res = await apiFetch('/api/company/profile', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ section: 'company', data: tempCompany }),
+    });
+    if (!res.ok) {
+      setError(res.error || 'Failed to update company details.');
+      return;
     }
+    const saved = normalizeCompany(res.data?.company || tempCompany);
+    setCompany(saved);
+    setTempCompany(saved);
+    setSessionCompany(res.data?.company || saved);
+    setIsEditingCompany(false);
+    setCompanySaved(true);
+    window.dispatchEvent(new Event('hv_company_updated'));
+    setTimeout(() => setCompanySaved(false), 3000);
   };
 
   const handleCompanyLogoUpload = async (e) => {
@@ -178,14 +165,12 @@ export default function ProfileView({ initialPersonal = null, initialCompany = n
       const formData = new FormData();
       formData.append('file', file);
       formData.append('companyName', tempCompany.name || company.name || 'company');
-      const res = await fetch('/api/upload-company-logo', {
+      const res = await apiFetch('/api/upload-company-logo', {
         method: 'POST',
-        credentials: 'include',
         body: formData,
       });
-      const data = await res.json();
-      if (res.ok && data.filePath) {
-        setTempCompany((prev) => ({ ...prev, logoUrl: data.filePath }));
+      if (res.ok && res.data?.filePath) {
+        setTempCompany((prev) => ({ ...prev, logoUrl: res.data.filePath }));
       }
     } finally {
       setUploadingLogo(false);
@@ -242,9 +227,7 @@ export default function ProfileView({ initialPersonal = null, initialCompany = n
       </div>
 
       {loading ? (
-        <div className="p-10 bg-white rounded-3xl border border-slate-200 text-center text-xs text-slate-400">
-          Loading profile from PostgreSQL...
-        </div>
+        <CompanyProfileSkeleton />
       ) : activeTab === 'personal' ? (
         <form
           onSubmit={handleSavePersonal}

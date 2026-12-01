@@ -6,6 +6,8 @@ import { Icon } from '@iconify/react';
 import CandidateModal from './CandidateModal';
 import CandidateCsvModal from './CandidateCsvModal';
 import { formatDateTime } from './candidateUtils';
+import { apiFetch } from '@/components/common/apiFetch';
+import { CompanyTableSkeleton } from '@/components/common/Skeletons';
 
 export default function CandidateView() {
   const [candidates, setCandidates] = useState([]);
@@ -23,20 +25,15 @@ export default function CandidateView() {
   const loadCandidates = useCallback(async () => {
     setLoading(true);
     setError('');
-    try {
-      const res = await fetch('/api/company/candidates');
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || 'Please sign in with a Company account to view candidates.');
-        setCandidates([]);
-      } else {
-        setCandidates(data.candidates || []);
-      }
-    } catch {
-      setError('Failed to reach database API.');
-    } finally {
-      setLoading(false);
+    const res = await apiFetch('/api/company/candidates');
+    if (res.aborted) return;
+    if (!res.ok) {
+      setError(res.error || 'Failed to load candidates.');
+      setCandidates([]);
+    } else {
+      setCandidates(res.data?.candidates || []);
     }
+    setLoading(false);
   }, []);
 
   useEffect(() => {
@@ -81,116 +78,98 @@ export default function CandidateView() {
 
   const handleDeleteCandidate = async (id) => {
     if (!confirm('Are you sure you want to permanently delete this candidate profile?')) return;
-    try {
-      const res = await fetch(`/api/company/candidates/${id}`, { method: 'DELETE' });
-      if (res.ok) {
-        setCandidates((prev) => prev.filter((c) => c.id !== id));
-        setSelectedIds((prev) => prev.filter((item) => item !== id));
-      }
-    } catch {
-      setError('Failed to delete candidate.');
+    const res = await apiFetch(`/api/company/candidates/${id}`, { method: 'DELETE' });
+    if (res.ok) {
+      setCandidates((prev) => prev.filter((c) => c.id !== id));
+      setSelectedIds((prev) => prev.filter((item) => item !== id));
+    } else {
+      setError(res.error || 'Failed to delete candidate.');
     }
   };
 
   const handleDeleteSelected = async () => {
     if (selectedIds.length === 0) return;
     if (!confirm(`Delete all (${selectedIds.length}) selected candidate profiles?`)) return;
-    try {
-      const res = await fetch('/api/company/candidates', {
-        method: 'DELETE',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ids: selectedIds }),
-      });
-      if (res.ok) {
-        setCandidates((prev) => prev.filter((c) => !selectedIds.includes(c.id)));
-        setSelectedIds([]);
-      }
-    } catch {
-      setError('Failed to delete selected candidates.');
+    const res = await apiFetch('/api/company/candidates', {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ids: selectedIds }),
+    });
+    if (res.ok) {
+      setCandidates((prev) => prev.filter((c) => !selectedIds.includes(c.id)));
+      setSelectedIds([]);
+    } else {
+      setError(res.error || 'Failed to delete selected candidates.');
     }
   };
 
   const handleToggleArchive = async (candidate) => {
     const nextStatus = candidate.status === 'active' ? 'ARCHIVED' : 'ACTIVE';
-    try {
-      const res = await fetch(`/api/company/candidates/${candidate.id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: nextStatus }),
-      });
-      const data = await res.json();
-      if (res.ok && data.candidate) {
-        setCandidates((prev) =>
-          prev.map((c) => (c.id === candidate.id ? data.candidate : c))
-        );
-      }
-    } catch {
-      setError('Failed to update candidate status.');
+    const res = await apiFetch(`/api/company/candidates/${candidate.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: nextStatus }),
+    });
+    if (res.ok && res.data?.candidate) {
+      setCandidates((prev) =>
+        prev.map((c) => (c.id === candidate.id ? res.data.candidate : c))
+      );
+    } else {
+      setError(res.error || 'Failed to update candidate status.');
     }
   };
 
   const handleSaveCandidate = async (candidateData) => {
     setError('');
-    try {
-      if (editingCandidate) {
-        const res = await fetch(`/api/company/candidates/${editingCandidate.id}`, {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(candidateData),
-        });
-        const data = await res.json();
-        if (!res.ok) {
-          setError(data.error || 'Failed to update candidate.');
-          return;
-        }
-        setCandidates((prev) =>
-          prev.map((c) => (c.id === editingCandidate.id ? data.candidate : c))
-        );
-        setEditingCandidate(null);
-      } else {
-        const res = await fetch('/api/company/candidates', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            ...candidateData,
-            candidateCode: candidateData.id,
-          }),
-        });
-        const data = await res.json();
-        if (!res.ok) {
-          setError(data.error || 'Failed to create candidate.');
-          return;
-        }
-        if (data.candidate) {
-          setCandidates((prev) => [data.candidate, ...prev]);
-        }
+    if (editingCandidate) {
+      const res = await apiFetch(`/api/company/candidates/${editingCandidate.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(candidateData),
+      });
+      if (!res.ok) {
+        setError(res.error || 'Failed to update candidate.');
+        return;
       }
-      setIsSingleModalOpen(false);
-    } catch {
-      setError('Database request failed.');
+      setCandidates((prev) =>
+        prev.map((c) => (c.id === editingCandidate.id ? res.data.candidate : c))
+      );
+      setEditingCandidate(null);
+    } else {
+      const res = await apiFetch('/api/company/candidates', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...candidateData,
+          candidateCode: candidateData.id,
+        }),
+      });
+      if (!res.ok) {
+        setError(res.error || 'Failed to create candidate.');
+        return;
+      }
+      if (res.data?.candidate) {
+        setCandidates((prev) => [res.data.candidate, ...prev]);
+      }
     }
+    setIsSingleModalOpen(false);
   };
 
   const handleBatchImport = async (newCandidates) => {
     setError('');
-    try {
-      const res = await fetch('/api/company/candidates', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          candidates: newCandidates.map((c) => ({ ...c, candidateCode: c.id })),
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || 'CSV import failed.');
-        return;
-      }
-      if (Array.isArray(data.candidates)) {
-        setCandidates((prev) => [...data.candidates, ...prev]);
-      }
-    } catch {
-      setError('CSV import failed.');
+    const res = await apiFetch('/api/company/candidates', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        candidates: newCandidates.map((c) => ({ ...c, candidateCode: c.id })),
+      }),
+    });
+    if (!res.ok) {
+      setError(res.error || 'CSV import failed.');
+      return;
+    }
+    if (Array.isArray(res.data?.candidates)) {
+      setCandidates((prev) => [...res.data.candidates, ...prev]);
     }
   };
 
@@ -239,12 +218,25 @@ export default function CandidateView() {
       </div>
 
       {error && (
-        <div className="p-4 rounded-2xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold flex items-center gap-2">
-          <Icon icon="solar:danger-circle-bold" className="w-4 h-4 shrink-0" />
-          <span>{error}</span>
+        <div className="p-4 rounded-2xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Icon icon="solar:danger-circle-bold" className="w-4 h-4 shrink-0" />
+            <span>{error}</span>
+          </div>
+          <button
+            type="button"
+            onClick={loadCandidates}
+            className="px-3 py-1 rounded-lg bg-red-600 text-white text-xs font-bold hover:bg-red-700 cursor-pointer shrink-0"
+          >
+            Retry
+          </button>
         </div>
       )}
 
+      {loading ? (
+        <CompanyTableSkeleton rows={6} kpiCards={0} />
+      ) : (
+        <>
       {/* Filter Bar */}
       <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="flex items-center gap-2 p-1 bg-slate-100 rounded-xl w-fit">
@@ -478,6 +470,8 @@ export default function CandidateView() {
           ))
         )}
       </div>
+        </>
+      )}
 
       <CandidateModal
         isOpen={isSingleModalOpen}

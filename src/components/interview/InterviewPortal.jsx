@@ -11,6 +11,8 @@ import SetupIdentityRoomCheck from './SetupIdentityRoomCheck';
 import InterviewSessionRoom from './InterviewSessionRoom';
 import InterviewCountdownLock, { getInterviewStartTimeMs } from './InterviewCountdownLock';
 import DesktopAppBanner from './DesktopAppBanner';
+import { apiFetch } from '@/components/common/apiFetch';
+import { SkeletonBlock } from '@/components/common/Skeletons';
 
 export default function InterviewPortal({ initialCode = '', initialToken = '' }) {
   const router = useRouter();
@@ -18,6 +20,7 @@ export default function InterviewPortal({ initialCode = '', initialToken = '' })
   const [interview, setInterview] = useState(null);
   const [assignedInterviews, setAssignedInterviews] = useState([]);
   const [loading, setLoading] = useState(Boolean(initialCode || initialToken));
+  const [loadingList, setLoadingList] = useState(!initialCode && !initialToken);
   const [error, setError] = useState('');
 
   // Setup step state: 'select' | 'waiting' | 'instructions' | 'hardware' | 'verify' | 'active'
@@ -38,31 +41,28 @@ export default function InterviewPortal({ initialCode = '', initialToken = '' })
     async (code, token = '') => {
       setLoading(true);
       setError('');
-      try {
-        const qs = new URLSearchParams();
-        if (code) qs.set('code', code.trim());
-        if (token) qs.set('token', token.trim());
+      const qs = new URLSearchParams();
+      if (code) qs.set('code', code.trim());
+      if (token) qs.set('token', token.trim());
 
-        const res = await fetch(`/api/interview?${qs.toString()}`);
-        const data = await res.json();
+      const res = await apiFetch(`/api/interview?${qs.toString()}`, { skipAuthRedirect: true });
 
-        if (res.status === 401) {
-          router.push(`/auth/login?mode=interview&code=${encodeURIComponent(code || '')}&reason=auth_required`);
-          return;
-        }
-
-        if (!res.ok || !data.interview) {
-          setError(data.error || 'Interview session not found.');
-          setInterview(null);
-          return;
-        }
-
-        openInterviewWithTimeCheck(data.interview);
-      } catch {
-        setError('Unable to reach interview server. Verify your connection and database.');
-      } finally {
-        setLoading(false);
+      if (res.status === 401) {
+        router.push(
+          `/auth/login?mode=interview&code=${encodeURIComponent(code || '')}&reason=auth_required`
+        );
+        return;
       }
+
+      if (!res.ok || !res.data?.interview) {
+        setError(res.error || 'Interview session not found.');
+        setInterview(null);
+        setLoading(false);
+        return;
+      }
+
+      openInterviewWithTimeCheck(res.data.interview);
+      setLoading(false);
     },
     [openInterviewWithTimeCheck, router]
   );
@@ -73,21 +73,23 @@ export default function InterviewPortal({ initialCode = '', initialToken = '' })
       return;
     }
 
-    fetch('/api/interview')
-      .then((res) => (res.ok ? res.json() : { interviews: [] }))
-      .then((data) => {
-        if (Array.isArray(data.interviews)) {
-          setAssignedInterviews(data.interviews);
-          // If candidate has exactly one pending/running interview, open it directly (showing countdown if early)
-          const pending = data.interviews.filter(
-            (i) => i.status === 'PENDING' || i.status === 'RUNNING'
-          );
-          if (pending.length === 1) {
-            openInterviewWithTimeCheck(pending[0]);
-          }
+    let active = true;
+    apiFetch('/api/interview').then((res) => {
+      if (!active) return;
+      if (res.ok && Array.isArray(res.data?.interviews)) {
+        setAssignedInterviews(res.data.interviews);
+        const pending = res.data.interviews.filter(
+          (i) => i.status === 'PENDING' || i.status === 'RUNNING'
+        );
+        if (pending.length === 1) {
+          openInterviewWithTimeCheck(pending[0]);
         }
-      })
-      .catch(() => {});
+      }
+      setLoadingList(false);
+    });
+    return () => {
+      active = false;
+    };
   }, [initialCode, initialToken, loadInterviewByCode, openInterviewWithTimeCheck]);
 
   const handleCodeSubmit = (e) => {
@@ -97,7 +99,7 @@ export default function InterviewPortal({ initialCode = '', initialToken = '' })
   };
 
   const handleSignOut = async () => {
-    await fetch('/api/auth/logout', { method: 'POST' });
+    await apiFetch('/api/auth/logout', { method: 'POST', skipAuthRedirect: true });
     router.push('/auth/login?mode=interview');
     router.refresh();
   };
@@ -223,7 +225,15 @@ export default function InterviewPortal({ initialCode = '', initialToken = '' })
                 </div>
               )}
 
-              {assignedInterviews.length > 0 && (
+              {loadingList ? (
+                <div className="pt-4 border-t border-slate-100 space-y-3">
+                  <SkeletonBlock className="h-4 w-52 rounded-md" />
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <SkeletonBlock className="h-24 w-full rounded-2xl" />
+                    <SkeletonBlock className="h-24 w-full rounded-2xl" />
+                  </div>
+                </div>
+              ) : assignedInterviews.length > 0 && (
                 <div className="pt-4 border-t border-slate-100 space-y-3">
                   <h2 className="text-sm font-bold text-slate-900">Your Assigned Company Interviews</h2>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

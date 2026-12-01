@@ -1,4 +1,5 @@
 export { default as CompanyLayout } from './CompanyLayout';
+export { CompanySessionProvider, useCompanySession } from './CompanySessionContext';
 export { default as CompanySidebar } from './CompanySidebar';
 export { default as CompanyHeader } from './CompanyHeader';
 export { default as DashboardView } from './DashboardView';

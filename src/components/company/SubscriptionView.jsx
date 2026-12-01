@@ -3,6 +3,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { Icon } from '@iconify/react';
+import { apiFetch } from '@/components/common/apiFetch';
+import { CompanySubscriptionSkeleton } from '@/components/common/Skeletons';
 
 export default function SubscriptionView() {
   const [activeTab, setActiveTab] = useState('overview');
@@ -30,22 +32,17 @@ export default function SubscriptionView() {
   const loadSubscription = useCallback(async () => {
     setLoading(true);
     setError('');
-    try {
-      const res = await fetch('/api/company/subscription');
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || 'Sign in with a Company account to view subscription details.');
-        return;
-      }
-      setSubscription(data.subscription || null);
-      setCompany(data.company || null);
-      setActiveSeats(data.activeSeats || 0);
-      setInvoices(data.invoices || []);
-    } catch {
-      setError('Unable to reach subscription API.');
-    } finally {
-      setLoading(false);
+    const res = await apiFetch('/api/company/subscription');
+    if (res.aborted) return;
+    if (!res.ok) {
+      setError(res.error || 'Failed to load subscription details.');
+    } else {
+      setSubscription(res.data?.subscription || null);
+      setCompany(res.data?.company || null);
+      setActiveSeats(res.data?.activeSeats || 0);
+      setInvoices(res.data?.invoices || []);
     }
+    setLoading(false);
   }, []);
 
   useEffect(() => {
@@ -55,28 +52,23 @@ export default function SubscriptionView() {
   const handlePurchasePack = async () => {
     const pack = creditPacks.find((p) => p.id === selectedPack);
     if (!pack) return;
-    try {
-      const res = await fetch('/api/company/subscription', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          interviewsToAdd: pack.interviews,
-          amountCents: pack.priceCents,
-          description: `+${pack.interviews.toLocaleString()} AI Interview Credits`,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || 'Unable to add credits.');
-        return;
-      }
-      setSubscription(data.subscription);
-      if (data.invoice) setInvoices((prev) => [data.invoice, ...prev]);
-      setShowAddCreditsModal(false);
-      showToast(`Added ${pack.interviews.toLocaleString()} interview credits.`);
-    } catch {
-      setError('Failed to process credit pack.');
+    const res = await apiFetch('/api/company/subscription', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        interviewsToAdd: pack.interviews,
+        amountCents: pack.priceCents,
+        description: `+${pack.interviews.toLocaleString()} AI Interview Credits`,
+      }),
+    });
+    if (!res.ok) {
+      setError(res.error || 'Unable to add credits.');
+      return;
     }
+    setSubscription(res.data?.subscription);
+    if (res.data?.invoice) setInvoices((prev) => [res.data.invoice, ...prev]);
+    setShowAddCreditsModal(false);
+    showToast(`Added ${pack.interviews.toLocaleString()} interview credits.`);
   };
 
   const maxInterviews = subscription?.maxInterviews || 0;
@@ -120,15 +112,20 @@ export default function SubscriptionView() {
       </div>
 
       {error && (
-        <div className="p-4 rounded-2xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold">
-          {error}
+        <div className="p-4 rounded-2xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold flex items-center justify-between gap-2">
+          <span>{error}</span>
+          <button
+            type="button"
+            onClick={loadSubscription}
+            className="px-3 py-1 rounded-lg bg-red-600 text-white text-xs font-bold hover:bg-red-700 cursor-pointer shrink-0"
+          >
+            Retry
+          </button>
         </div>
       )}
 
       {loading ? (
-        <div className="p-10 rounded-3xl bg-white border border-slate-200 text-center text-xs text-slate-400">
-          Loading subscription contract from PostgreSQL...
-        </div>
+        <CompanySubscriptionSkeleton />
       ) : !subscription ? (
         <div className="p-10 rounded-3xl bg-white border border-slate-200 text-center space-y-3">
           <p className="text-sm font-bold text-slate-800">No active subscription found for this account.</p>

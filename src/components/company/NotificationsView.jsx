@@ -3,25 +3,27 @@
 import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { Icon } from '@iconify/react';
+import { apiFetch } from '@/components/common/apiFetch';
+import { CompanyNotificationsSkeleton } from '@/components/common/Skeletons';
 
 export default function NotificationsView() {
   const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [filter, setFilter] = useState('ALL');
 
   const loadNotifications = useCallback(async () => {
     setLoading(true);
-    try {
-      const res = await fetch('/api/company/notifications');
-      const data = await res.json();
-      if (res.ok && Array.isArray(data.notifications)) {
-        setNotifications(data.notifications);
-      }
-    } catch {
+    setError('');
+    const res = await apiFetch('/api/company/notifications');
+    if (res.aborted) return;
+    if (!res.ok) {
+      setError(res.error || 'Failed to load notifications.');
       setNotifications([]);
-    } finally {
-      setLoading(false);
+    } else if (Array.isArray(res.data?.notifications)) {
+      setNotifications(res.data.notifications);
     }
+    setLoading(false);
   }, []);
 
   useEffect(() => {
@@ -29,18 +31,24 @@ export default function NotificationsView() {
   }, [loadNotifications]);
 
   const handleMarkAllRead = async () => {
-    await fetch('/api/company/notifications', {
+    const res = await apiFetch('/api/company/notifications', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ markAllRead: true }),
     });
-    setNotifications((prev) => prev.map((n) => ({ ...n, isUnread: false })));
+    if (res.ok) {
+      setNotifications((prev) => prev.map((n) => ({ ...n, isUnread: false })));
+      window.dispatchEvent(new Event('hv_company_updated'));
+    }
   };
 
   const handleClearAll = async () => {
     if (!confirm('Clear all notifications?')) return;
-    await fetch('/api/company/notifications', { method: 'DELETE' });
-    setNotifications([]);
+    const res = await apiFetch('/api/company/notifications', { method: 'DELETE' });
+    if (res.ok) {
+      setNotifications([]);
+      window.dispatchEvent(new Event('hv_company_updated'));
+    }
   };
 
   const filtered = notifications.filter((n) => {
@@ -93,11 +101,22 @@ export default function NotificationsView() {
         ))}
       </div>
 
+      {error && (
+        <div className="p-4 rounded-2xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold flex items-center justify-between gap-2">
+          <span>{error}</span>
+          <button
+            type="button"
+            onClick={loadNotifications}
+            className="px-3 py-1 rounded-lg bg-red-600 text-white text-xs font-bold hover:bg-red-700 cursor-pointer shrink-0"
+          >
+            Retry
+          </button>
+        </div>
+      )}
+
       <div className="space-y-3">
         {loading ? (
-          <div className="p-10 text-center bg-white rounded-2xl border border-slate-200 text-xs text-slate-400">
-            Loading notifications...
-          </div>
+          <CompanyNotificationsSkeleton />
         ) : filtered.length === 0 ? (
           <div className="p-10 text-center bg-white rounded-2xl border border-slate-200 text-xs text-slate-400">
             No notifications match this filter.

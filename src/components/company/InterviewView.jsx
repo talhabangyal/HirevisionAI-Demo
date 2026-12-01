@@ -5,6 +5,8 @@ import Image from 'next/image';
 import { Icon } from '@iconify/react';
 import InterviewModal from './InterviewModal';
 import { INTERVIEW_POSITIONS, INTERVIEW_COMPLEXITIES } from './interviewUtils';
+import { apiFetch } from '@/components/common/apiFetch';
+import { CompanyTableSkeleton } from '@/components/common/Skeletons';
 
 export default function InterviewView() {
   const [interviews, setInterviews] = useState([]);
@@ -28,20 +30,15 @@ export default function InterviewView() {
   const loadInterviews = useCallback(async () => {
     setLoading(true);
     setError('');
-    try {
-      const res = await fetch('/api/company/interviews');
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || 'Please sign in to manage company interviews.');
-        setInterviews([]);
-      } else {
-        setInterviews(data.interviews || []);
-      }
-    } catch {
-      setError('Unable to reach database API.');
-    } finally {
-      setLoading(false);
+    const res = await apiFetch('/api/company/interviews');
+    if (res.aborted) return;
+    if (!res.ok) {
+      setError(res.error || 'Failed to load company interviews.');
+      setInterviews([]);
+    } else {
+      setInterviews(res.data?.interviews || []);
     }
+    setLoading(false);
   }, []);
 
   useEffect(() => {
@@ -74,57 +71,48 @@ export default function InterviewView() {
 
   const handleCreateInterviews = async (payload) => {
     setError('');
-    try {
-      const res = await fetch('/api/company/interviews', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || 'Failed to schedule interviews.');
-        return;
-      }
-      if (Array.isArray(data.interviews)) {
-        setInterviews((prev) => [...data.interviews, ...prev]);
-        showToast(`Scheduled ${data.interviews.length} AI interview session(s).`);
-      }
-      setIsCreateModalOpen(false);
-    } catch {
-      setError('Failed to create interview.');
+    const res = await apiFetch('/api/company/interviews', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      setError(res.error || 'Failed to schedule interviews.');
+      return;
     }
+    if (Array.isArray(res.data?.interviews)) {
+      setInterviews((prev) => [...res.data.interviews, ...prev]);
+      showToast(`Scheduled ${res.data.interviews.length} AI interview session(s).`);
+    }
+    setIsCreateModalOpen(false);
   };
 
   const handleDeleteSingle = async (id) => {
     if (!confirm('Delete this interview session permanently?')) return;
-    try {
-      const res = await fetch(`/api/company/interviews/${id}`, { method: 'DELETE' });
-      if (res.ok) {
-        setInterviews((prev) => prev.filter((i) => i.id !== id));
-        setSelectedIds((prev) => prev.filter((x) => x !== id));
-        showToast('Interview deleted.');
-      }
-    } catch {
-      setError('Failed to delete interview.');
+    const res = await apiFetch(`/api/company/interviews/${id}`, { method: 'DELETE' });
+    if (res.ok) {
+      setInterviews((prev) => prev.filter((i) => i.id !== id));
+      setSelectedIds((prev) => prev.filter((x) => x !== id));
+      showToast('Interview deleted.');
+    } else {
+      setError(res.error || 'Failed to delete interview.');
     }
   };
 
   const handleDeleteSelected = async () => {
     if (selectedIds.length === 0) return;
     if (!confirm(`Delete all (${selectedIds.length}) selected interviews?`)) return;
-    try {
-      const res = await fetch('/api/company/interviews', {
-        method: 'DELETE',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ids: selectedIds }),
-      });
-      if (res.ok) {
-        setInterviews((prev) => prev.filter((i) => !selectedIds.includes(i.id)));
-        setSelectedIds([]);
-        showToast('Selected interviews deleted.');
-      }
-    } catch {
-      setError('Failed to delete selected interviews.');
+    const res = await apiFetch('/api/company/interviews', {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ids: selectedIds }),
+    });
+    if (res.ok) {
+      setInterviews((prev) => prev.filter((i) => !selectedIds.includes(i.id)));
+      setSelectedIds([]);
+      showToast('Selected interviews deleted.');
+    } else {
+      setError(res.error || 'Failed to delete selected interviews.');
     }
   };
 
@@ -167,11 +155,22 @@ export default function InterviewView() {
       </div>
 
       {error && (
-        <div className="p-4 rounded-2xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold">
-          {error}
+        <div className="p-4 rounded-2xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold flex items-center justify-between gap-2">
+          <span>{error}</span>
+          <button
+            type="button"
+            onClick={loadInterviews}
+            className="px-3 py-1 rounded-lg bg-red-600 text-white text-xs font-bold hover:bg-red-700 cursor-pointer shrink-0"
+          >
+            Retry
+          </button>
         </div>
       )}
 
+      {loading ? (
+        <CompanyTableSkeleton rows={5} kpiCards={4} />
+      ) : (
+        <>
       {/* Metrics */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-5">
         <div className="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-xs">
@@ -410,6 +409,8 @@ export default function InterviewView() {
           </table>
         </div>
       </div>
+        </>
+      )}
 
       <InterviewModal
         isOpen={isCreateModalOpen}

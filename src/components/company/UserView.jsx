@@ -7,6 +7,8 @@ import { Icon } from '@iconify/react';
 import UserModal from './UserModal';
 import UserCsvModal from './UserCsvModal';
 import { EMPLOYEE_ROLES } from './userUtils';
+import { apiFetch } from '@/components/common/apiFetch';
+import { CompanyTableSkeleton } from '@/components/common/Skeletons';
 
 export default function UserView() {
   const [employees, setEmployees] = useState([]);
@@ -25,21 +27,16 @@ export default function UserView() {
   const loadEmployees = useCallback(async () => {
     setLoading(true);
     setError('');
-    try {
-      const res = await fetch('/api/company/users');
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || 'Sign in as a Company Admin to manage reviewer seats.');
-        setEmployees([]);
-      } else {
-        setEmployees(data.employees || []);
-        if (typeof data.maxSeats === 'number') setMaxSeats(data.maxSeats);
-      }
-    } catch {
-      setError('Failed to connect to database API.');
-    } finally {
-      setLoading(false);
+    const res = await apiFetch('/api/company/users');
+    if (res.aborted) return;
+    if (!res.ok) {
+      setError(res.error || 'Failed to load company reviewers.');
+      setEmployees([]);
+    } else {
+      setEmployees(res.data?.employees || []);
+      if (typeof res.data?.maxSeats === 'number') setMaxSeats(res.data.maxSeats);
     }
+    setLoading(false);
   }, []);
 
   useEffect(() => {
@@ -84,111 +81,93 @@ export default function UserView() {
 
   const handleDeleteEmployee = async (id) => {
     if (!confirm('Delete this reviewer employee and free 1 Talent Team Admin seat?')) return;
-    try {
-      const res = await fetch(`/api/company/users/${id}`, { method: 'DELETE' });
-      if (res.ok) {
-        setEmployees((prev) => prev.filter((e) => e.id !== id));
-        setSelectedIds((prev) => prev.filter((item) => item !== id));
-      }
-    } catch {
-      setError('Failed to delete reviewer.');
+    const res = await apiFetch(`/api/company/users/${id}`, { method: 'DELETE' });
+    if (res.ok) {
+      setEmployees((prev) => prev.filter((e) => e.id !== id));
+      setSelectedIds((prev) => prev.filter((item) => item !== id));
+    } else {
+      setError(res.error || 'Failed to delete reviewer.');
     }
   };
 
   const handleDeleteSelected = async () => {
     if (selectedIds.length === 0) return;
     if (!confirm(`Delete all (${selectedIds.length}) selected reviewers?`)) return;
-    try {
-      const res = await fetch('/api/company/users', {
-        method: 'DELETE',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ids: selectedIds }),
-      });
-      if (res.ok) {
-        setEmployees((prev) => prev.filter((e) => !selectedIds.includes(e.id)));
-        setSelectedIds([]);
-      }
-    } catch {
-      setError('Failed to delete selected reviewers.');
+    const res = await apiFetch('/api/company/users', {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ids: selectedIds }),
+    });
+    if (res.ok) {
+      setEmployees((prev) => prev.filter((e) => !selectedIds.includes(e.id)));
+      setSelectedIds([]);
+    } else {
+      setError(res.error || 'Failed to delete selected reviewers.');
     }
   };
 
   const handleToggleArchive = async (emp) => {
     const nextStatus = emp.status === 'active' ? 'ARCHIVED' : 'ACTIVE';
-    try {
-      const res = await fetch(`/api/company/users/${emp.id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: nextStatus }),
-      });
-      const data = await res.json();
-      if (res.ok && data.employee) {
-        setEmployees((prev) => prev.map((e) => (e.id === emp.id ? data.employee : e)));
-      }
-    } catch {
-      setError('Failed to update reviewer status.');
+    const res = await apiFetch(`/api/company/users/${emp.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: nextStatus }),
+    });
+    if (res.ok && res.data?.employee) {
+      setEmployees((prev) => prev.map((e) => (e.id === emp.id ? res.data.employee : e)));
+    } else {
+      setError(res.error || 'Failed to update reviewer status.');
     }
   };
 
   const handleSaveEmployee = async (empData) => {
     setError('');
-    try {
-      if (editingEmployee) {
-        const res = await fetch(`/api/company/users/${editingEmployee.id}`, {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(empData),
-        });
-        const data = await res.json();
-        if (!res.ok) {
-          setError(data.error || 'Failed to update reviewer.');
-          return;
-        }
-        setEmployees((prev) =>
-          prev.map((e) => (e.id === editingEmployee.id ? data.employee : e))
-        );
-      } else {
-        const res = await fetch('/api/company/users', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ...empData, employeeCode: empData.id }),
-        });
-        const data = await res.json();
-        if (!res.ok) {
-          setError(data.error || 'Failed to add reviewer.');
-          return;
-        }
-        if (data.employee) {
-          setEmployees((prev) => [data.employee, ...prev]);
-        }
+    if (editingEmployee) {
+      const res = await apiFetch(`/api/company/users/${editingEmployee.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(empData),
+      });
+      if (!res.ok) {
+        setError(res.error || 'Failed to update reviewer.');
+        return;
       }
-      setIsSingleModalOpen(false);
-      setEditingEmployee(null);
-    } catch {
-      setError('Database request failed.');
+      setEmployees((prev) =>
+        prev.map((e) => (e.id === editingEmployee.id ? res.data.employee : e))
+      );
+    } else {
+      const res = await apiFetch('/api/company/users', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...empData, employeeCode: empData.id }),
+      });
+      if (!res.ok) {
+        setError(res.error || 'Failed to add reviewer.');
+        return;
+      }
+      if (res.data?.employee) {
+        setEmployees((prev) => [res.data.employee, ...prev]);
+      }
     }
+    setIsSingleModalOpen(false);
+    setEditingEmployee(null);
   };
 
   const handleBatchImport = async (importedList) => {
     setError('');
-    try {
-      const res = await fetch('/api/company/users', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          employees: importedList.map((e) => ({ ...e, employeeCode: e.id })),
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || 'Batch import failed.');
-        return;
-      }
-      if (Array.isArray(data.employees)) {
-        setEmployees((prev) => [...data.employees, ...prev]);
-      }
-    } catch {
-      setError('Batch import failed.');
+    const res = await apiFetch('/api/company/users', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        employees: importedList.map((e) => ({ ...e, employeeCode: e.id })),
+      }),
+    });
+    if (!res.ok) {
+      setError(res.error || 'Batch import failed.');
+      return;
+    }
+    if (Array.isArray(res.data?.employees)) {
+      setEmployees((prev) => [...res.data.employees, ...prev]);
     }
   };
 
@@ -242,12 +221,25 @@ export default function UserView() {
       </div>
 
       {error && (
-        <div className="p-4 rounded-2xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold flex items-center gap-2">
-          <Icon icon="solar:danger-circle-bold" className="w-4 h-4 shrink-0" />
-          <span>{error}</span>
+        <div className="p-4 rounded-2xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Icon icon="solar:danger-circle-bold" className="w-4 h-4 shrink-0" />
+            <span>{error}</span>
+          </div>
+          <button
+            type="button"
+            onClick={loadEmployees}
+            className="px-3 py-1 rounded-lg bg-red-600 text-white text-xs font-bold hover:bg-red-700 cursor-pointer shrink-0"
+          >
+            Retry
+          </button>
         </div>
       )}
 
+      {loading ? (
+        <CompanyTableSkeleton rows={5} kpiCards={3} />
+      ) : (
+        <>
       {/* Summary Metrics */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
         <div className="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-xs space-y-3">
@@ -509,6 +501,8 @@ export default function UserView() {
           </div>
         ))}
       </div>
+        </>
+      )}
 
       <UserModal
         isOpen={isSingleModalOpen}

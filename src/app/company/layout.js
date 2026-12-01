@@ -1,11 +1,12 @@
 import { redirect } from 'next/navigation';
-import { getAuthSession } from '@/components/db';
+import { getAuthSession, sanitizeUser } from '@/components/db';
+import { CompanySessionProvider } from '@/components/company/CompanySessionContext';
 
 export const dynamic = 'force-dynamic';
 
 export default async function CompanyProtectedLayout({ children }) {
-  // Full backend JWT verification + active PostgreSQL user check
-  const session = await getAuthSession();
+  // Full backend JWT verification + active PostgreSQL user & company check (1 DB query)
+  const session = await getAuthSession(null, { includeCompany: true, includeProfiles: false });
 
   if (!session) {
     redirect('/auth/login?next=/company/dashboard&reason=auth_required');
@@ -16,5 +17,20 @@ export default async function CompanyProtectedLayout({ children }) {
     redirect('/interview');
   }
 
-  return children;
+  const safeUser = sanitizeUser(session.user);
+  const initialUser = safeUser
+    ? {
+        ...safeUser,
+        createdAt:
+          safeUser.createdAt instanceof Date
+            ? safeUser.createdAt.toISOString()
+            : safeUser.createdAt || null,
+      }
+    : null;
+
+  return (
+    <CompanySessionProvider initialUser={initialUser} initialCompany={session.company || null}>
+      {children}
+    </CompanySessionProvider>
+  );
 }

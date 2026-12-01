@@ -56,7 +56,8 @@ export async function clearAuthCookie() {
   });
 }
 
-export async function getAuthSession(request = null) {
+export async function getAuthSession(request = null, options = {}) {
+  const { includeCompany = true, includeProfiles = false } = options;
   let token = null;
 
   if (request) {
@@ -79,10 +80,43 @@ export async function getAuthSession(request = null) {
   try {
     const user = await prisma.user.findUnique({
       where: { id: decoded.userId },
-      include: {
-        company: true,
-        candidateProfile: true,
-        reviewerProfile: true,
+      select: {
+        id: true,
+        email: true,
+        firstName: true,
+        lastName: true,
+        phone: true,
+        avatarUrl: true,
+        jobTitle: true,
+        bio: true,
+        role: true,
+        status: true,
+        companyId: true,
+        createdAt: true,
+        ...(includeCompany
+          ? {
+              company: {
+                select: {
+                  id: true,
+                  name: true,
+                  industry: true,
+                  website: true,
+                  department: true,
+                  headquarters: true,
+                  size: true,
+                  logoUrl: true,
+                  description: true,
+                  billingEmail: true,
+                },
+              },
+            }
+          : {}),
+        ...(includeProfiles
+          ? {
+              candidateProfile: true,
+              reviewerProfile: true,
+            }
+          : {}),
       },
     });
 
@@ -95,9 +129,9 @@ export async function getAuthSession(request = null) {
       lastName: user.lastName,
       role: user.role,
       companyId: user.companyId,
-      company: user.company,
-      candidateProfile: user.candidateProfile,
-      reviewerProfile: user.reviewerProfile,
+      company: user.company || null,
+      candidateProfile: user.candidateProfile || null,
+      reviewerProfile: user.reviewerProfile || null,
       user,
     };
   } catch {
@@ -105,8 +139,12 @@ export async function getAuthSession(request = null) {
   }
 }
 
-export async function requireRole(allowedRoles = [], request = null) {
-  const session = await getAuthSession(request);
+export async function requireRole(allowedRoles = [], request = null, options = {}) {
+  const session = await getAuthSession(request, {
+    includeCompany: false,
+    includeProfiles: allowedRoles.includes('CANDIDATE') || Boolean(options.includeProfiles),
+    ...options,
+  });
   if (!session) {
     return {
       error: NextResponse.json(

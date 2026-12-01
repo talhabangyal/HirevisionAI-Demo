@@ -146,7 +146,9 @@ export async function GET(request) {
 }
 
 export async function POST(request) {
-  const { error, session } = await requireRole(['ADMIN', 'COMPANY', 'REVIEWER'], request);
+  const { error, session } = await requireRole(['ADMIN', 'COMPANY', 'REVIEWER'], request, {
+    includeCompany: true,
+  });
   if (error) return error;
 
   if (!session.companyId) {

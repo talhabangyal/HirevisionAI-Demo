@@ -4,7 +4,9 @@ import { prisma, requireRole, sanitizeUser } from '@/components/db';
 export const dynamic = 'force-dynamic';
 
 export async function GET(request) {
-  const { error, session } = await requireRole(['ADMIN', 'COMPANY', 'REVIEWER'], request);
+  const { error, session } = await requireRole(['ADMIN', 'COMPANY', 'REVIEWER'], request, {
+    includeCompany: true,
+  });
   if (error) return error;
 
   if (session.role !== 'ADMIN' && !session.companyId) {
@@ -14,24 +16,10 @@ export async function GET(request) {
     );
   }
 
-  try {
-    const user = await prisma.user.findUnique({
-      where: { id: session.userId },
-      include: { company: true },
-    });
-
-    if (!user) {
-      return NextResponse.json({ error: 'Authenticated user not found.' }, { status: 404 });
-    }
-
-    return NextResponse.json({
-      personal: sanitizeUser(user),
-      company: user.company || null,
-    });
-  } catch (err) {
-    console.error('GET /api/company/profile error:', err);
-    return NextResponse.json({ error: 'Failed to load profile from database.' }, { status: 500 });
-  }
+  return NextResponse.json({
+    personal: sanitizeUser(session.user),
+    company: session.company || null,
+  });
 }
 
 export async function PATCH(request) {
