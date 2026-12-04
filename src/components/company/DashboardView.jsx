@@ -6,8 +6,10 @@ import Image from 'next/image';
 import { Icon } from '@iconify/react';
 import { apiFetch } from '@/components/common/apiFetch';
 import { CompanyDashboardSkeleton } from '@/components/common/Skeletons';
+import { useCompanySession } from '@/components/company/CompanySessionContext';
 
 export default function DashboardView() {
+  const { company } = useCompanySession();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -85,10 +87,10 @@ export default function DashboardView() {
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <p className="text-xs font-medium text-slate-500">
-            Live Enterprise Operations • PostgreSQL Connected
+            Live Enterprise Operations
           </p>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight mt-0.5">
-            HireVision Dashboard
+            {company?.name || 'HireVision'} Dashboard
           </h1>
         </div>
         <div className="flex items-center gap-2.5">
@@ -192,78 +194,77 @@ export default function DashboardView() {
           </div>
         </div>
 
-        {/* Right: Upcoming / Live Sessions & Open Proctoring Flags */}
-        <div className="lg:col-span-5 space-y-6">
-          <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-bold text-slate-900">Active & Scheduled Sessions</h2>
-              <Link href="/company/interview" className="text-xs font-bold text-[#1646E5] hover:underline">
-                See All Sessions →
-              </Link>
-            </div>
-
-            {upcomingSessions.length === 0 ? (
-              <p className="text-xs text-slate-400 py-6 text-center">
-                No running or scheduled interviews yet.
-              </p>
-            ) : (
-              <div className="space-y-3">
-                {upcomingSessions.map((s) => (
-                  <div
-                    key={s.id}
-                    className="p-3.5 rounded-2xl bg-[#F8FAFC] border border-slate-100 flex items-center justify-between gap-3"
-                  >
-                    <div className="min-w-0">
-                      <p className="text-xs font-bold text-slate-900 truncate">{s.name}</p>
-                      <p className="text-[11px] text-slate-500 truncate">
-                        {s.candidateName} • {s.date} {s.time} ({s.duration}m)
-                      </p>
-                    </div>
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-blue-50 text-[#1646E5] shrink-0">
-                      {s.status}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            )}
+        {/* Right: Upcoming / Live Sessions */}
+        <div className="lg:col-span-5 bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-bold text-slate-900">Active & Scheduled Sessions</h2>
+            <Link href="/company/interview" className="text-xs font-bold text-[#1646E5] hover:underline">
+              See All Sessions →
+            </Link>
           </div>
 
-          <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-bold text-slate-900">Proctoring Flags Requiring Review</h2>
-              <Icon icon="solar:shield-warning-bold" className="w-4 h-4 text-[#FF5412]" />
-            </div>
-
-            {openFlags.length === 0 ? (
-              <p className="text-xs text-slate-400 py-4 text-center">
-                No unresolved proctoring flags.
-              </p>
-            ) : (
-              <div className="space-y-3">
-                {openFlags.map((flag) => (
-                  <div
-                    key={flag.id}
-                    className="p-3.5 rounded-2xl bg-amber-50/50 border border-amber-200/80 flex items-start gap-3"
-                  >
-                    <Image
-                      src={flag.candidateAvatar || '/candidate-profile/default.svg'}
-                      alt={flag.candidateName}
-                      width={32}
-                      height={32}
-                      className="w-8 h-8 rounded-full object-cover border border-slate-200 shrink-0"
-                    />
-                    <div className="min-w-0">
-                      <p className="text-xs font-bold text-slate-900">
-                        {flag.candidateName} • <span className="text-[#FF5412]">{flag.flagType}</span>
-                      </p>
-                      <p className="text-[11px] text-slate-600 mt-0.5">{flag.description}</p>
-                    </div>
+          {upcomingSessions.length === 0 ? (
+            <p className="text-xs text-slate-400 py-6 text-center">
+              No running or scheduled interviews yet.
+            </p>
+          ) : (
+            <div className="space-y-3">
+              {upcomingSessions.map((s) => (
+                <div
+                  key={s.id}
+                  className="p-3.5 rounded-2xl bg-[#F8FAFC] border border-slate-100 flex items-center justify-between gap-3"
+                >
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-slate-900 truncate">{s.name}</p>
+                    <p className="text-[11px] text-slate-500 truncate">
+                      {s.candidateName} • {s.date} {s.time} ({s.duration}m)
+                    </p>
                   </div>
-                ))}
-              </div>
-            )}
-          </div>
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-blue-50 text-[#1646E5] shrink-0">
+                    {s.status}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
+      </div>
+
+      {/* Separate Section: Proctoring Flags Requiring Review */}
+      <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs space-y-4">
+        <div className="flex items-center justify-between">
+          <h2 className="text-sm font-bold text-slate-900">Proctoring Flags Requiring Review</h2>
+          <Icon icon="solar:shield-warning-bold" className="w-4 h-4 text-[#FF5412]" />
+        </div>
+
+        {openFlags.length === 0 ? (
+          <p className="text-xs text-slate-400 py-4 text-center">
+            No unresolved proctoring flags.
+          </p>
+        ) : (
+          <div className="space-y-3">
+            {openFlags.map((flag) => (
+              <div
+                key={flag.id}
+                className="p-3.5 rounded-2xl bg-amber-50/50 border border-amber-200/80 flex items-start gap-3"
+              >
+                <Image
+                  src={flag.candidateAvatar || '/candidate-profile/default.svg'}
+                  alt={flag.candidateName}
+                  width={32}
+                  height={32}
+                  className="w-8 h-8 rounded-full object-cover border border-slate-200 shrink-0"
+                />
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-slate-900">
+                    {flag.candidateName} • <span className="text-[#FF5412]">{flag.flagType}</span>
+                  </p>
+                  <p className="text-[11px] text-slate-600 mt-0.5">{flag.description}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
         </>
       )}
