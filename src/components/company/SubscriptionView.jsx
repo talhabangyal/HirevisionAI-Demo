@@ -26,9 +26,9 @@ export default function SubscriptionView() {
   const [toastMessage, setToastMessage] = useState(null);
 
   const creditPacks = [
-    { id: 'pack-1k', interviews: 1000, priceCents: 49900, priceLabel: '$499', popular: false },
-    { id: 'pack-5k', interviews: 5000, priceCents: 199900, priceLabel: '$1,999', popular: true },
-    { id: 'pack-10k', interviews: 10000, priceCents: 349900, priceLabel: '$3,499', popular: false },
+    { id: 'pack-1k', interviews: 1000, priceCents: 13900000, priceLabel: 'PKR 139,000', popular: false },
+    { id: 'pack-5k', interviews: 5000, priceCents: 55900000, priceLabel: 'PKR 559,000', popular: true },
+    { id: 'pack-10k', interviews: 10000, priceCents: 97900000, priceLabel: 'PKR 979,000', popular: false },
   ];
 
   const showToast = (msg) => {
@@ -378,7 +378,12 @@ export default function SubscriptionView() {
                           </td>
                           <td className="px-6 py-4 text-slate-700">{inv.planDescription}</td>
                           <td className="px-6 py-4 font-bold text-slate-900">
-                            ${(inv.amountCents / 100).toFixed(2)} {inv.currency}
+                            {(inv.currency || 'PKR') === 'USD' ? '$' : 'PKR '}
+                            {(inv.amountCents / 100).toLocaleString('en-US', {
+                              minimumFractionDigits: 2,
+                              maximumFractionDigits: 2,
+                            })}{' '}
+                            {inv.currency || 'PKR'}
                           </td>
                           <td className="px-6 py-4">
                             <span

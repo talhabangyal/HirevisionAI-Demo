@@ -93,8 +93,8 @@ export async function POST(request) {
         companyId: session.companyId,
         coveragePeriod: 'On-Demand Credit Pack (Non-Expiring)',
         planDescription: description || `+${Number(interviewsToAdd).toLocaleString()} AI Interview Credits`,
-        amountCents: Number(amountCents || 49900),
-        currency: 'USD',
+        amountCents: Number(amountCents || 13900000),
+        currency: 'PKR',
         status: 'PENDING',
       },
     });

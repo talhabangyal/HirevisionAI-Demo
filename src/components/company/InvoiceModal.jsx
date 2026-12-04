@@ -13,11 +13,12 @@ function formatInvoiceDate(dateValue) {
   });
 }
 
-function formatMoney(cents) {
-  return `$${((Number(cents) || 0) / 100).toLocaleString('en-US', {
+function formatMoney(cents, currency = 'PKR') {
+  const formatted = ((Number(cents) || 0) / 100).toLocaleString('en-US', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
-  })}`;
+  });
+  return currency === 'USD' ? `$${formatted}` : `PKR ${formatted}`;
 }
 
 function loadImage(src) {
@@ -127,14 +128,19 @@ export async function downloadInvoicePdf(invoice, company, user) {
   if (!ctx) return;
 
   const isPaid = invoice.status === 'PAID';
-  const totalFormatted = formatMoney(invoice.amountCents);
-  const amountDueFormatted = isPaid ? '$0.00' : totalFormatted;
+  const currencyCode = invoice.currency || 'PKR';
+  const totalFormatted = formatMoney(invoice.amountCents, currencyCode);
+  const zeroFormatted = formatMoney(0, currencyCode);
+  const amountDueFormatted = isPaid ? zeroFormatted : totalFormatted;
   const dueDate = formatInvoiceDate(invoice.issuedDate);
   const billedName = company?.name || 'Enterprise Client';
   const billedEmail = company?.billingEmail || user?.email || 'billing@hirevision.ai';
-  const currencyCode = invoice.currency || 'USD';
   const currencyLabel =
-    currencyCode === 'USD' ? 'USD - United States Dollar' : `${currencyCode} - Enterprise Billing`;
+    currencyCode === 'PKR'
+      ? 'PKR - Pakistani Rupee'
+      : currencyCode === 'USD'
+      ? 'USD - United States Dollar'
+      : `${currencyCode} - Enterprise Billing`;
 
   // White page background
   ctx.fillStyle = '#FFFFFF';
@@ -198,19 +204,34 @@ export async function downloadInvoicePdf(invoice, company, user) {
   ctx.font = 'bold 26px system-ui, -apple-system, sans-serif';
   ctx.fillText(billedName, padX, y);
 
-  // Small US flag circle + currency label
+  // Currency flag circle + currency label
   ctx.save();
   ctx.beginPath();
   ctx.arc(col2X + 14, y - 9, 13, 0, Math.PI * 2);
   ctx.clip();
-  ctx.fillStyle = '#DC2626';
-  ctx.fillRect(col2X + 1, y - 22, 26, 26);
-  ctx.fillStyle = '#FFFFFF';
-  for (let s = 1; s < 7; s += 2) {
-    ctx.fillRect(col2X + 1, y - 22 + s * 4, 26, 2);
+  if (currencyCode === 'USD') {
+    ctx.fillStyle = '#DC2626';
+    ctx.fillRect(col2X + 1, y - 22, 26, 26);
+    ctx.fillStyle = '#FFFFFF';
+    for (let s = 1; s < 7; s += 2) {
+      ctx.fillRect(col2X + 1, y - 22 + s * 4, 26, 2);
+    }
+    ctx.fillStyle = '#1E3A8A';
+    ctx.fillRect(col2X + 1, y - 22, 13, 13);
+  } else {
+    // Pakistan flag circle
+    ctx.fillStyle = '#01411C';
+    ctx.fillRect(col2X + 1, y - 22, 26, 26);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(col2X + 1, y - 22, 7, 26);
+    ctx.beginPath();
+    ctx.arc(col2X + 17, y - 9, 5.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#01411C';
+    ctx.beginPath();
+    ctx.arc(col2X + 18.8, y - 10.2, 4.6, 0, Math.PI * 2);
+    ctx.fill();
   }
-  ctx.fillStyle = '#1E3A8A';
-  ctx.fillRect(col2X + 1, y - 22, 13, 13);
   ctx.restore();
 
   ctx.fillStyle = '#0F172A';
@@ -293,8 +314,8 @@ export async function downloadInvoicePdf(invoice, company, user) {
   const totalsLabelX = rightX - 360;
   const totalsRows = [
     { label: 'Sub total', value: totalFormatted, strong: false },
-    { label: 'Discount 0%', value: '$0.00', strong: false },
-    { label: 'Tax 0%', value: '$0.00', strong: false },
+    { label: 'Discount 0%', value: zeroFormatted, strong: false },
+    { label: 'Tax 0%', value: zeroFormatted, strong: false },
     { label: 'Total', value: totalFormatted, strong: true },
     {
       label: 'Amount due',
@@ -374,13 +395,18 @@ export default function InvoiceModal({
   if (!invoice) return null;
 
   const isPaid = invoice.status === 'PAID';
-  const totalFormatted = formatMoney(invoice.amountCents);
-  const amountDueFormatted = isPaid ? '$0.00' : totalFormatted;
+  const currencyCode = invoice.currency || 'PKR';
+  const totalFormatted = formatMoney(invoice.amountCents, currencyCode);
+  const zeroFormatted = formatMoney(0, currencyCode);
+  const amountDueFormatted = isPaid ? zeroFormatted : totalFormatted;
   const billedName = company?.name || 'Enterprise Client';
   const billedEmail = company?.billingEmail || user?.email || 'billing@hirevision.ai';
-  const currencyCode = invoice.currency || 'USD';
   const currencyLabel =
-    currencyCode === 'USD' ? 'USD - United States Dollar' : `${currencyCode} - Enterprise Billing`;
+    currencyCode === 'PKR'
+      ? 'PKR - Pakistani Rupee'
+      : currencyCode === 'USD'
+      ? 'USD - United States Dollar'
+      : `${currencyCode} - Enterprise Billing`;
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
@@ -423,7 +449,10 @@ export default function InvoiceModal({
             <div>
               <p className="text-xs font-medium text-slate-400">Currency</p>
               <div className="flex items-center gap-2 mt-1">
-                <Icon icon="circle-flags:us" className="w-4 h-4 shrink-0" />
+                <Icon
+                  icon={currencyCode === 'USD' ? 'circle-flags:us' : 'circle-flags:pk'}
+                  className="w-4 h-4 shrink-0"
+                />
                 <span className="text-sm font-bold text-slate-900">{currencyLabel}</span>
               </div>
             </div>
@@ -471,11 +500,11 @@ export default function InvoiceModal({
               </div>
               <div className="flex items-center justify-between text-slate-500 font-medium">
                 <span>Discount 0%</span>
-                <span>$0.00</span>
+                <span>{zeroFormatted}</span>
               </div>
               <div className="flex items-center justify-between text-slate-500 font-medium">
                 <span>Tax 0%</span>
-                <span>$0.00</span>
+                <span>{zeroFormatted}</span>
               </div>
               <div className="flex items-center justify-between text-slate-900 font-extrabold text-sm pt-2">
                 <span>Total</span>
