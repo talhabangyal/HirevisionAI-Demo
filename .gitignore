@@ -44,4 +44,7 @@ next-env.d.ts
 # local worklogs and tasks (excluded from git)
 /md/
 md/
+/.vscode/
 .vscode/
+/.gravitas/
+.gravitas/

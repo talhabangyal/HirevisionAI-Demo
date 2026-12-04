@@ -28,8 +28,22 @@ export default function DashboardView() {
   }, []);
 
   useEffect(() => {
-    loadDashboard();
-  }, [loadDashboard]);
+    let cancelled = false;
+    async function init() {
+      const res = await apiFetch('/api/company/dashboard');
+      if (cancelled || res.aborted) return;
+      if (!res.ok) {
+        setError(res.error || 'Failed to load live analytics.');
+      } else {
+        setData(res.data);
+      }
+      setLoading(false);
+    }
+    init();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const stats = data?.stats || {
     totalCandidates: 0,
