@@ -20,17 +20,111 @@ function formatMoney(cents) {
   })}`;
 }
 
-function escapeHtml(value) {
-  return String(value ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
+function loadImage(src) {
+  return new Promise((resolve) => {
+    const img = new window.Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
 }
 
-export function downloadInvoicePdf(invoice, company, user) {
+function drawRoundedRect(ctx, x, y, width, height, radius) {
+  ctx.beginPath();
+  ctx.moveTo(x + radius, y);
+  ctx.lineTo(x + width - radius, y);
+  ctx.quadraticCurveTo(x + width, y, x + width, y + radius);
+  ctx.lineTo(x + width, y + height - radius);
+  ctx.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+  ctx.lineTo(x + radius, y + height);
+  ctx.quadraticCurveTo(x, y + height, x, y + height - radius);
+  ctx.lineTo(x, y + radius);
+  ctx.quadraticCurveTo(x, y, x + radius, y);
+  ctx.closePath();
+}
+
+function buildPdfFromJpeg(jpegBytes, imgWidth, imgHeight) {
+  const encoder = new TextEncoder();
+  const pageWidth = 595.28;
+  const pageHeight = 841.89;
+  const contentStream = `q\n${pageWidth.toFixed(2)} 0 0 ${pageHeight.toFixed(2)} 0 0 cm\n/Im1 Do\nQ\n`;
+
+  const chunks = [];
+  const offsets = [0];
+  let byteLength = 0;
+
+  const pushStr = (str) => {
+    const bytes = encoder.encode(str);
+    chunks.push(bytes);
+    byteLength += bytes.length;
+  };
+
+  const pushBytes = (bytes) => {
+    chunks.push(bytes);
+    byteLength += bytes.length;
+  };
+
+  pushStr('%PDF-1.4\n%\xFF\xFF\xFF\xFF\n');
+
+  // 1: Catalog
+  offsets.push(byteLength);
+  pushStr('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
+
+  // 2: Pages
+  offsets.push(byteLength);
+  pushStr('2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n');
+
+  // 3: Page
+  offsets.push(byteLength);
+  pushStr(
+    `3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pageWidth.toFixed(2)} ${pageHeight.toFixed(2)}] /Resources << /XObject << /Im1 4 0 R >> >> /Contents 5 0 R >>\nendobj\n`
+  );
+
+  // 4: Image XObject (JPEG)
+  offsets.push(byteLength);
+  pushStr(
+    `4 0 obj\n<< /Type /XObject /Subtype /Image /Width ${imgWidth} /Height ${imgHeight} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpegBytes.length} >>\nstream\n`
+  );
+  pushBytes(jpegBytes);
+  pushStr('\nendstream\nendobj\n');
+
+  // 5: Content Stream
+  offsets.push(byteLength);
+  pushStr(
+    `5 0 obj\n<< /Length ${encoder.encode(contentStream).length} >>\nstream\n${contentStream}endstream\nendobj\n`
+  );
+
+  const xrefOffset = byteLength;
+  pushStr(`xref\n0 ${offsets.length}\n`);
+  pushStr('0000000000 65535 f \n');
+  for (let i = 1; i < offsets.length; i += 1) {
+    pushStr(`${String(offsets[i]).padStart(10, '0')} 00000 n \n`);
+  }
+
+  pushStr(
+    `trailer\n<< /Size ${offsets.length} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`
+  );
+
+  const result = new Uint8Array(byteLength);
+  let pos = 0;
+  for (const chunk of chunks) {
+    result.set(chunk, pos);
+    pos += chunk.length;
+  }
+  return result;
+}
+
+export async function downloadInvoicePdf(invoice, company, user) {
   if (!invoice || typeof window === 'undefined') return;
+
+  const width = 1190;
+  const height = 1684;
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
 
   const isPaid = invoice.status === 'PAID';
   const totalFormatted = formatMoney(invoice.amountCents);
@@ -41,191 +135,232 @@ export function downloadInvoicePdf(invoice, company, user) {
   const currencyCode = invoice.currency || 'USD';
   const currencyLabel =
     currencyCode === 'USD' ? 'USD - United States Dollar' : `${currencyCode} - Enterprise Billing`;
-  const logoSrc = `${window.location.origin}/logo/hirevision-logo.svg`;
 
-  const html = `<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <title>${escapeHtml(invoice.invoiceNumber)} - HireVision Invoice</title>
-  <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      color: #0f172a;
-      background: #f8fafc;
-      padding: 40px 24px;
-    }
-    .sheet {
-      max-width: 780px;
-      margin: 0 auto;
-      background: #ffffff;
-      border: 1px solid #e2e8f0;
-      border-radius: 16px;
-      padding: 44px 48px;
-    }
-    .header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding-bottom: 24px;
-      border-bottom: 1px solid #e2e8f0;
-    }
-    .logo { height: 34px; width: auto; }
-    .inv-num { font-size: 18px; font-weight: 700; color: #0f172a; letter-spacing: -0.01em; }
-    .meta-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 24px 40px;
-      padding: 28px 0;
-    }
-    .label { font-size: 12px; font-weight: 500; color: #94a3b8; margin-bottom: 6px; }
-    .value { font-size: 14px; font-weight: 700; color: #0f172a; line-height: 1.5; }
-    .subvalue { font-size: 13px; font-weight: 600; color: #334155; }
-    .currency-row { display: flex; align-items: center; gap: 8px; }
-    .table-head {
-      display: grid;
-      grid-template-columns: 1fr 70px 120px 120px;
-      background: #f1f5f9;
-      border-radius: 8px;
-      padding: 10px 16px;
-      font-size: 11px;
-      font-weight: 700;
-      color: #64748b;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-    }
-    .table-head span:not(:first-child),
-    .table-row span:not(:first-child) { text-align: right; }
-    .table-row {
-      display: grid;
-      grid-template-columns: 1fr 70px 120px 120px;
-      align-items: center;
-      padding: 18px 16px;
-      border-bottom: 1px solid #e2e8f0;
-      font-size: 13px;
-      font-weight: 600;
-      color: #0f172a;
-    }
-    .item-cell { display: flex; align-items: center; gap: 12px; }
-    .item-badge {
-      width: 34px; height: 34px; border-radius: 8px;
-      background: #eff6ff; border: 1px solid #bfdbfe;
-      display: flex; align-items: center; justify-content: center;
-      color: #1646e5; font-weight: 800; font-size: 12px; flex-shrink: 0;
-    }
-    .summary-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 28px 0 32px;
-      border-bottom: 1px solid #e2e8f0;
-    }
-    .stamp {
-      display: inline-block;
-      padding: 10px 24px;
-      border-radius: 10px;
-      font-size: 22px;
-      font-weight: 900;
-      letter-spacing: 0.14em;
-      text-transform: uppercase;
-      transform: rotate(-10deg);
-      border: 3px double currentColor;
-    }
-    .stamp-paid { color: #059669; background: #ecfdf5; }
-    .stamp-unpaid { color: #dc2626; background: #fef2f2; }
-    .totals { width: 260px; margin-left: auto; font-size: 13px; }
-    .totals-line {
-      display: flex; justify-content: space-between;
-      padding: 5px 0; color: #64748b; font-weight: 500;
-    }
-    .totals-line.strong { color: #0f172a; font-weight: 800; font-size: 14px; padding-top: 8px; }
-    .notes { padding-top: 22px; font-size: 12px; color: #475569; }
-    .notes strong { color: #0f172a; }
-    @media print {
-      body { background: #ffffff; padding: 0; }
-      .sheet { border: none; border-radius: 0; padding: 24px; }
-    }
-  </style>
-</head>
-<body>
-  <div class="sheet">
-    <div class="header">
-      <img src="${escapeHtml(logoSrc)}" alt="HireVision" class="logo" />
-      <div class="inv-num">${escapeHtml(invoice.invoiceNumber)}</div>
-    </div>
+  // White page background
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(0, 0, width, height);
 
-    <div class="meta-grid">
-      <div>
-        <div class="label">Due Date</div>
-        <div class="value">${escapeHtml(dueDate)}</div>
-      </div>
-      <div>
-        <div class="label">Subject</div>
-        <div class="value">${escapeHtml(invoice.coveragePeriod || 'AI Interview Credits')}</div>
-      </div>
-      <div>
-        <div class="label">Billed To</div>
-        <div class="value">${escapeHtml(billedName)}</div>
-        <div class="subvalue">${escapeHtml(billedEmail)}</div>
-      </div>
-      <div>
-        <div class="label">Currency</div>
-        <div class="value currency-row">
-          <span>🇺🇸</span>
-          <span>${escapeHtml(currencyLabel)}</span>
-        </div>
-      </div>
-    </div>
+  const padX = 88;
+  const rightX = width - padX;
+  let y = 96;
 
-    <div class="table-head">
-      <span>Item</span>
-      <span>Qty</span>
-      <span>Unit Price</span>
-      <span>Amount</span>
-    </div>
-    <div class="table-row">
-      <span class="item-cell">
-        <span class="item-badge">HV</span>
-        <span>${escapeHtml(invoice.planDescription)}</span>
-      </span>
-      <span>1</span>
-      <span>${escapeHtml(totalFormatted)}</span>
-      <span>${escapeHtml(totalFormatted)}</span>
-    </div>
+  // Header: Logo + Invoice Number
+  const logoImg = await loadImage(`${window.location.origin}/logo/hirevision-logo.svg`);
+  if (logoImg) {
+    const logoHeight = 52;
+    const logoWidth = (logoImg.width / Math.max(1, logoImg.height)) * logoHeight;
+    ctx.drawImage(logoImg, padX, y, logoWidth, logoHeight);
+  } else {
+    ctx.fillStyle = '#1646E5';
+    ctx.font = 'bold 34px system-ui, -apple-system, sans-serif';
+    ctx.fillText('HIREVISION', padX, y + 38);
+  }
 
-    <div class="summary-row">
-      <div>
-        <span class="stamp ${isPaid ? 'stamp-paid' : 'stamp-unpaid'}">
-          ${isPaid ? 'PAID' : 'NOT PAID'}
-        </span>
-      </div>
-      <div class="totals">
-        <div class="totals-line"><span>Sub total</span><span>${escapeHtml(totalFormatted)}</span></div>
-        <div class="totals-line"><span>Discount 0%</span><span>$0.00</span></div>
-        <div class="totals-line"><span>Tax 0%</span><span>$0.00</span></div>
-        <div class="totals-line strong"><span>Total</span><span>${escapeHtml(totalFormatted)}</span></div>
-        <div class="totals-line strong"><span>Amount due</span><span>${escapeHtml(amountDueFormatted)}</span></div>
-      </div>
-    </div>
+  ctx.fillStyle = '#0F172A';
+  ctx.font = 'bold 30px system-ui, -apple-system, sans-serif';
+  ctx.textAlign = 'right';
+  ctx.fillText(invoice.invoiceNumber || 'INV', rightX, y + 36);
+  ctx.textAlign = 'left';
 
-    <div class="notes">
-      <strong>*Notes :</strong> <em>AI interview credits and enterprise licensing fees are non-refundable once provisioned.</em>
-    </div>
-  </div>
-  <script>
-    window.onload = function () {
-      setTimeout(function () { window.print(); }, 250);
-    };
-  </script>
-</body>
-</html>`;
+  y += 96;
+  ctx.strokeStyle = '#E2E8F0';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(padX, y);
+  ctx.lineTo(rightX, y);
+  ctx.stroke();
 
-  const win = window.open('', '_blank', 'width=900,height=800');
-  if (!win) return;
-  win.document.open();
-  win.document.write(html);
-  win.document.close();
+  // Metadata 2x2 Grid
+  y += 64;
+  const col2X = width / 2 + 24;
+
+  // Row 1: Due Date & Subject
+  ctx.fillStyle = '#94A3B8';
+  ctx.font = '600 22px system-ui, -apple-system, sans-serif';
+  ctx.fillText('Due Date', padX, y);
+  ctx.fillText('Subject', col2X, y);
+
+  y += 38;
+  ctx.fillStyle = '#0F172A';
+  ctx.font = 'bold 26px system-ui, -apple-system, sans-serif';
+  ctx.fillText(dueDate, padX, y);
+  ctx.fillText(invoice.coveragePeriod || 'AI Interview Credits', col2X, y);
+
+  // Row 2: Billed To & Currency
+  y += 74;
+  ctx.fillStyle = '#94A3B8';
+  ctx.font = '600 22px system-ui, -apple-system, sans-serif';
+  ctx.fillText('Billed To', padX, y);
+  ctx.fillText('Currency', col2X, y);
+
+  y += 38;
+  ctx.fillStyle = '#0F172A';
+  ctx.font = 'bold 26px system-ui, -apple-system, sans-serif';
+  ctx.fillText(billedName, padX, y);
+
+  // Small US flag circle + currency label
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(col2X + 14, y - 9, 13, 0, Math.PI * 2);
+  ctx.clip();
+  ctx.fillStyle = '#DC2626';
+  ctx.fillRect(col2X + 1, y - 22, 26, 26);
+  ctx.fillStyle = '#FFFFFF';
+  for (let s = 1; s < 7; s += 2) {
+    ctx.fillRect(col2X + 1, y - 22 + s * 4, 26, 2);
+  }
+  ctx.fillStyle = '#1E3A8A';
+  ctx.fillRect(col2X + 1, y - 22, 13, 13);
+  ctx.restore();
+
+  ctx.fillStyle = '#0F172A';
+  ctx.font = 'bold 25px system-ui, -apple-system, sans-serif';
+  ctx.fillText(currencyLabel, col2X + 38, y);
+
+  y += 36;
+  ctx.fillStyle = '#334155';
+  ctx.font = '600 22px system-ui, -apple-system, sans-serif';
+  ctx.fillText(billedEmail, padX, y);
+
+  // Table Header
+  y += 72;
+  ctx.fillStyle = '#F1F5F9';
+  drawRoundedRect(ctx, padX, y, rightX - padX, 58, 12);
+  ctx.fill();
+
+  const qtyX = rightX - 360;
+  const unitX = rightX - 190;
+  ctx.fillStyle = '#64748B';
+  ctx.font = 'bold 20px system-ui, -apple-system, sans-serif';
+  ctx.fillText('ITEM', padX + 24, y + 36);
+  ctx.textAlign = 'right';
+  ctx.fillText('QTY', qtyX, y + 36);
+  ctx.fillText('UNIT PRICE', unitX, y + 36);
+  ctx.fillText('AMOUNT', rightX - 24, y + 36);
+  ctx.textAlign = 'left';
+
+  // Table Row
+  y += 96;
+  ctx.fillStyle = '#EFF6FF';
+  drawRoundedRect(ctx, padX + 24, y - 24, 48, 48, 10);
+  ctx.fill();
+  ctx.strokeStyle = '#BFDBFE';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.fillStyle = '#1646E5';
+  ctx.font = 'bold 18px system-ui, -apple-system, sans-serif';
+  ctx.fillText('HV', padX + 35, y + 7);
+
+  ctx.fillStyle = '#0F172A';
+  ctx.font = '600 24px system-ui, -apple-system, sans-serif';
+  ctx.fillText(invoice.planDescription || 'AI Interview Credits', padX + 90, y + 8);
+
+  ctx.textAlign = 'right';
+  ctx.fillText('1', qtyX, y + 8);
+  ctx.fillText(totalFormatted, unitX, y + 8);
+  ctx.fillText(totalFormatted, rightX - 24, y + 8);
+  ctx.textAlign = 'left';
+
+  y += 56;
+  ctx.strokeStyle = '#E2E8F0';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(padX, y);
+  ctx.lineTo(rightX, y);
+  ctx.stroke();
+
+  // Stamp + Totals
+  y += 72;
+  ctx.save();
+  ctx.translate(padX + 145, y + 72);
+  ctx.rotate((-10 * Math.PI) / 180);
+  ctx.fillStyle = isPaid ? '#ECFDF5' : '#FEF2F2';
+  drawRoundedRect(ctx, -120, -40, 240, 80, 14);
+  ctx.fill();
+  ctx.strokeStyle = isPaid ? '#059669' : '#DC2626';
+  ctx.lineWidth = 5;
+  ctx.stroke();
+  drawRoundedRect(ctx, -112, -32, 224, 64, 10);
+  ctx.stroke();
+  ctx.fillStyle = isPaid ? '#059669' : '#DC2626';
+  ctx.font = '900 32px system-ui, -apple-system, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(isPaid ? 'PAID' : 'NOT PAID', 0, 2);
+  ctx.restore();
+
+  const totalsLabelX = rightX - 360;
+  const totalsRows = [
+    { label: 'Sub total', value: totalFormatted, strong: false },
+    { label: 'Discount 0%', value: '$0.00', strong: false },
+    { label: 'Tax 0%', value: '$0.00', strong: false },
+    { label: 'Total', value: totalFormatted, strong: true },
+    {
+      label: 'Amount due',
+      value: amountDueFormatted,
+      strong: true,
+      color: isPaid ? '#059669' : '#DC2626',
+    },
+  ];
+
+  let ty = y + 10;
+  for (const row of totalsRows) {
+    ctx.fillStyle = row.strong ? '#0F172A' : '#64748B';
+    ctx.font = `${row.strong ? 'bold 25px' : '500 23px'} system-ui, -apple-system, sans-serif`;
+    ctx.textAlign = 'left';
+    ctx.fillText(row.label, totalsLabelX, ty);
+    ctx.fillStyle = row.color || (row.strong ? '#0F172A' : '#64748B');
+    ctx.textAlign = 'right';
+    ctx.fillText(row.value, rightX - 24, ty);
+    ty += row.strong ? 44 : 38;
+  }
+  ctx.textAlign = 'left';
+
+  y = ty + 32;
+  ctx.strokeStyle = '#E2E8F0';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(padX, y);
+  ctx.lineTo(rightX, y);
+  ctx.stroke();
+
+  // Notes
+  y += 52;
+  ctx.fillStyle = '#0F172A';
+  ctx.font = 'bold 22px system-ui, -apple-system, sans-serif';
+  ctx.fillText('*Notes :', padX, y);
+  ctx.fillStyle = '#475569';
+  ctx.font = 'italic 22px system-ui, -apple-system, sans-serif';
+  ctx.fillText(
+    'AI interview credits and enterprise licensing fees are non-refundable once provisioned.',
+    padX + 94,
+    y
+  );
+
+  // Convert canvas to JPEG bytes and wrap in valid PDF 1.4
+  const jpegDataUrl = canvas.toDataURL('image/jpeg', 0.95);
+  const base64 = jpegDataUrl.split(',')[1];
+  const binary = window.atob(base64);
+  const jpegBytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) {
+    jpegBytes[i] = binary.charCodeAt(i);
+  }
+
+  const pdfBytes = buildPdfFromJpeg(jpegBytes, width, height);
+  const blob = new Blob([pdfBytes], { type: 'application/pdf' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  const safeInvoiceNum = (invoice.invoiceNumber || 'HireVision-Invoice').replace(
+    /[^a-zA-Z0-9_-]/g,
+    '_'
+  );
+  link.href = url;
+  link.download = `${safeInvoiceNum}.pdf`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 export default function InvoiceModal({
@@ -381,7 +516,7 @@ export default function InvoiceModal({
               className="px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-800 text-xs font-bold flex items-center gap-2 cursor-pointer"
             >
               <Icon icon="solar:download-minimalistic-bold" className="w-4 h-4 text-[#1646E5]" />
-              <span>Download Invoice</span>
+              <span>Download PDF</span>
             </button>
 
             {invoice.status === 'PENDING' && onPay && (
