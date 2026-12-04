@@ -270,7 +270,7 @@ model Invoice {
   coveragePeriod  String
   planDescription String
   amountCents     Int
-  currency        String        @default("USD")
+  currency        String        @default("PKR")
   status          InvoiceStatus @default(PAID)
   pdfUrl          String?
   createdAt       DateTime      @default(now())

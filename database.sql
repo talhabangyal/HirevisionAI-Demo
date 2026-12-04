@@ -178,7 +178,7 @@ CREATE TABLE "Invoice" (
     "coveragePeriod" TEXT NOT NULL,
     "planDescription" TEXT NOT NULL,
     "amountCents" INTEGER NOT NULL,
-    "currency" TEXT NOT NULL DEFAULT 'USD',
+    "currency" TEXT NOT NULL DEFAULT 'PKR',
     "status" "InvoiceStatus" NOT NULL DEFAULT 'PAID',
     "pdfUrl" TEXT,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,

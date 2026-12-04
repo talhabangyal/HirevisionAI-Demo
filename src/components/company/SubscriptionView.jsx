@@ -378,12 +378,11 @@ export default function SubscriptionView() {
                           </td>
                           <td className="px-6 py-4 text-slate-700">{inv.planDescription}</td>
                           <td className="px-6 py-4 font-bold text-slate-900">
-                            {(inv.currency || 'PKR') === 'USD' ? '$' : 'PKR '}
+                            PKR{' '}
                             {(inv.amountCents / 100).toLocaleString('en-US', {
                               minimumFractionDigits: 2,
                               maximumFractionDigits: 2,
-                            })}{' '}
-                            {inv.currency || 'PKR'}
+                            })}
                           </td>
                           <td className="px-6 py-4">
                             <span

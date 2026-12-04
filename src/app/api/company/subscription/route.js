@@ -4,6 +4,32 @@ import { prisma, requireRole } from '@/components/db';
 
 export const dynamic = 'force-dynamic';
 
+const LEGACY_USD_TO_PKR_CENTS = {
+  49900: 13900000,
+  199900: 55900000,
+  349900: 97900000,
+};
+
+function convertAmountToPkrCents(amountCents, currency) {
+  if ((currency || 'PKR').toUpperCase() === 'PKR') {
+    return Number(amountCents) || 0;
+  }
+  const num = Number(amountCents) || 0;
+  if (LEGACY_USD_TO_PKR_CENTS[num]) {
+    return LEGACY_USD_TO_PKR_CENTS[num];
+  }
+  return Math.round(num * 278);
+}
+
+function normalizeInvoiceToPkr(invoice) {
+  if (!invoice) return invoice;
+  return {
+    ...invoice,
+    amountCents: convertAmountToPkrCents(invoice.amountCents, invoice.currency),
+    currency: 'PKR',
+  };
+}
+
 export async function GET(request) {
   const { error, session } = await requireRole(['ADMIN', 'COMPANY', 'REVIEWER'], request);
   if (error) return error;
@@ -45,14 +71,16 @@ export async function GET(request) {
       }),
     ]);
 
+    const normalizedInvoices = (subscription?.invoices || []).map(normalizeInvoiceToPkr);
+
     return NextResponse.json({
-      subscription,
+      subscription: subscription ? { ...subscription, invoices: normalizedInvoices } : null,
       activeSeats,
       activeCandidates,
       candidateFairUsageLimit: 1000,
       totalInterviews,
       company,
-      invoices: subscription?.invoices || [],
+      invoices: normalizedInvoices,
     });
   } catch (err) {
     console.error('GET /api/company/subscription error:', err);
@@ -147,10 +175,16 @@ export async function PATCH(request) {
       }
     }
 
+    const pkrAmountCents = convertAmountToPkrCents(invoice.amountCents, invoice.currency);
+
     const [updatedInvoice, updatedSub] = await prisma.$transaction([
       prisma.invoice.update({
         where: { id: invoice.id },
-        data: { status: 'PAID' },
+        data: {
+          status: 'PAID',
+          currency: 'PKR',
+          amountCents: pkrAmountCents,
+        },
       }),
       prisma.subscription.update({
         where: { id: invoice.subscriptionId },
