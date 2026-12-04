@@ -86,32 +86,88 @@ export async function POST(request) {
 
     const invoiceNumber = `INV-${new Date().getFullYear()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
 
-    const [updatedSub, invoice] = await prisma.$transaction([
-      prisma.subscription.update({
-        where: { id: sub.id },
-        data: {
-          extraCredits: { increment: Number(interviewsToAdd) },
-          maxInterviews: { increment: Number(interviewsToAdd) },
-        },
-        include: { products: true },
+    const invoice = await prisma.invoice.create({
+      data: {
+        invoiceNumber,
+        subscriptionId: sub.id,
+        companyId: session.companyId,
+        coveragePeriod: 'On-Demand Credit Pack (Non-Expiring)',
+        planDescription: description || `+${Number(interviewsToAdd).toLocaleString()} AI Interview Credits`,
+        amountCents: Number(amountCents || 49900),
+        currency: 'USD',
+        status: 'PENDING',
+      },
+    });
+
+    return NextResponse.json({ subscription: sub, invoice }, { status: 201 });
+  } catch (err) {
+    console.error('POST /api/company/subscription error:', err);
+    return NextResponse.json({ error: 'Failed to create credit pack invoice.' }, { status: 500 });
+  }
+}
+
+export async function PATCH(request) {
+  const { error, session } = await requireRole(['ADMIN', 'COMPANY'], request);
+  if (error) return error;
+
+  if (!session.companyId) {
+    return NextResponse.json({ error: 'Company context required.' }, { status: 400 });
+  }
+
+  try {
+    const body = await request.json();
+    const { invoiceId } = body;
+
+    if (!invoiceId) {
+      return NextResponse.json({ error: 'Invoice ID is required.' }, { status: 400 });
+    }
+
+    const invoice = await prisma.invoice.findFirst({
+      where: { id: invoiceId, companyId: session.companyId },
+    });
+
+    if (!invoice) {
+      return NextResponse.json({ error: 'Invoice not found.' }, { status: 404 });
+    }
+
+    if (invoice.status === 'PAID') {
+      return NextResponse.json({ error: 'Invoice is already paid.' }, { status: 400 });
+    }
+
+    if (invoice.status !== 'PENDING') {
+      return NextResponse.json({ error: `Cannot pay invoice with status ${invoice.status}.` }, { status: 400 });
+    }
+
+    // Extract AI interview credits from description for on-demand credit pack invoices
+    let creditsToAdd = 0;
+    if (invoice.coveragePeriod?.startsWith('On-Demand Credit Pack')) {
+      const match = invoice.planDescription?.match(/\+?([\d,]+)\s+AI Interview Credits/i);
+      if (match) {
+        creditsToAdd = parseInt(match[1].replace(/,/g, ''), 10) || 0;
+      }
+    }
+
+    const [updatedInvoice, updatedSub] = await prisma.$transaction([
+      prisma.invoice.update({
+        where: { id: invoice.id },
+        data: { status: 'PAID' },
       }),
-      prisma.invoice.create({
-        data: {
-          invoiceNumber,
-          subscriptionId: sub.id,
-          companyId: session.companyId,
-          coveragePeriod: 'On-Demand Credit Pack (Non-Expiring)',
-          planDescription: description || `+${interviewsToAdd} AI Interview Credits`,
-          amountCents: Number(amountCents || 49900),
-          currency: 'USD',
-          status: 'PAID',
-        },
+      prisma.subscription.update({
+        where: { id: invoice.subscriptionId },
+        data:
+          creditsToAdd > 0
+            ? {
+                extraCredits: { increment: creditsToAdd },
+                maxInterviews: { increment: creditsToAdd },
+              }
+            : {},
+        include: { products: true },
       }),
     ]);
 
-    return NextResponse.json({ subscription: updatedSub, invoice }, { status: 201 });
+    return NextResponse.json({ subscription: updatedSub, invoice: updatedInvoice }, { status: 200 });
   } catch (err) {
-    console.error('POST /api/company/subscription error:', err);
-    return NextResponse.json({ error: 'Failed to add interview credits.' }, { status: 500 });
+    console.error('PATCH /api/company/subscription error:', err);
+    return NextResponse.json({ error: 'Failed to process invoice payment.' }, { status: 500 });
   }
 }

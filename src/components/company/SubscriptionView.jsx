@@ -5,8 +5,11 @@ import Link from 'next/link';
 import { Icon } from '@iconify/react';
 import { apiFetch } from '@/components/common/apiFetch';
 import { CompanySubscriptionSkeleton } from '@/components/common/Skeletons';
+import { useCompanySession } from '@/components/company/CompanySessionContext';
+import InvoiceModal, { downloadInvoicePdf } from '@/components/company/InvoiceModal';
 
 export default function SubscriptionView() {
+  const { user } = useCompanySession();
   const [activeTab, setActiveTab] = useState('overview');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -18,6 +21,8 @@ export default function SubscriptionView() {
   const [invoices, setInvoices] = useState([]);
   const [showAddCreditsModal, setShowAddCreditsModal] = useState(false);
   const [selectedPack, setSelectedPack] = useState('pack-5k');
+  const [selectedInvoice, setSelectedInvoice] = useState(null);
+  const [payingInvoiceId, setPayingInvoiceId] = useState(null);
   const [toastMessage, setToastMessage] = useState(null);
 
   const creditPacks = [
@@ -50,8 +55,27 @@ export default function SubscriptionView() {
   }, []);
 
   useEffect(() => {
-    loadSubscription();
-  }, [loadSubscription]);
+    let cancelled = false;
+    async function init() {
+      const res = await apiFetch('/api/company/subscription');
+      if (cancelled || res.aborted) return;
+      if (!res.ok) {
+        setError(res.error || 'Failed to load subscription details.');
+      } else {
+        setSubscription(res.data?.subscription || null);
+        setCompany(res.data?.company || null);
+        setActiveSeats(res.data?.activeSeats || 0);
+        setActiveCandidates(res.data?.activeCandidates || 0);
+        setCandidateFairUsageLimit(res.data?.candidateFairUsageLimit || 1000);
+        setInvoices(res.data?.invoices || []);
+      }
+      setLoading(false);
+    }
+    init();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const handlePurchasePack = async () => {
     const pack = creditPacks.find((p) => p.id === selectedPack);
@@ -66,13 +90,43 @@ export default function SubscriptionView() {
       }),
     });
     if (!res.ok) {
-      setError(res.error || 'Unable to add credits.');
+      setError(res.error || 'Unable to generate credit pack invoice.');
       return;
     }
-    setSubscription(res.data?.subscription);
-    if (res.data?.invoice) setInvoices((prev) => [res.data.invoice, ...prev]);
+    if (res.data?.invoice) {
+      setInvoices((prev) => [res.data.invoice, ...prev]);
+      setSelectedInvoice(res.data.invoice);
+    }
     setShowAddCreditsModal(false);
-    showToast(`Added ${pack.interviews.toLocaleString()} interview credits.`);
+    setActiveTab('invoices');
+    showToast('Unpaid invoice generated. Complete payment to activate your AI credits.');
+  };
+
+  const handlePayInvoice = async (invoiceId) => {
+    if (!invoiceId) return;
+    setPayingInvoiceId(invoiceId);
+    const res = await apiFetch('/api/company/subscription', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ invoiceId }),
+    });
+    setPayingInvoiceId(null);
+    if (!res.ok) {
+      setError(res.error || 'Unable to process invoice payment.');
+      return;
+    }
+    if (res.data?.subscription) {
+      setSubscription(res.data.subscription);
+    }
+    if (res.data?.invoice) {
+      setInvoices((prev) =>
+        prev.map((inv) => (inv.id === res.data.invoice.id ? res.data.invoice : inv))
+      );
+      setSelectedInvoice((prev) =>
+        prev?.id === res.data.invoice.id ? res.data.invoice : prev
+      );
+    }
+    showToast('Payment complete! Invoice marked PAID and AI interview credits added.');
   };
 
   const maxInterviews = subscription?.maxInterviews || 0;
@@ -291,7 +345,7 @@ export default function SubscriptionView() {
           )}
 
           {activeTab === 'invoices' && (
-            <div className="rounded-2xl bg-white border border-slate-200/80 overflow-hidden">
+            <div className="rounded-2xl bg-white border border-slate-200/80 overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase">
                   <tr>
@@ -300,35 +354,78 @@ export default function SubscriptionView() {
                     <th className="px-6 py-4">Description</th>
                     <th className="px-6 py-4">Amount</th>
                     <th className="px-6 py-4">Status</th>
+                    <th className="px-6 py-4 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {invoices.length === 0 ? (
                     <tr>
-                      <td colSpan={5} className="px-6 py-10 text-center text-slate-400">
+                      <td colSpan={6} className="px-6 py-10 text-center text-slate-400">
                         No invoices recorded yet.
                       </td>
                     </tr>
                   ) : (
-                    invoices.map((inv) => (
-                      <tr key={inv.id}>
-                        <td className="px-6 py-4 font-mono font-bold text-slate-900">
-                          {inv.invoiceNumber}
-                        </td>
-                        <td className="px-6 py-4">
-                          {new Date(inv.issuedDate).toLocaleDateString()}
-                        </td>
-                        <td className="px-6 py-4">{inv.planDescription}</td>
-                        <td className="px-6 py-4 font-bold">
-                          ${(inv.amountCents / 100).toFixed(2)} {inv.currency}
-                        </td>
-                        <td className="px-6 py-4">
-                          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                            {inv.status}
-                          </span>
-                        </td>
-                      </tr>
-                    ))
+                    invoices.map((inv) => {
+                      const isPaid = inv.status === 'PAID';
+                      const isPending = inv.status === 'PENDING';
+                      return (
+                        <tr key={inv.id} className="hover:bg-slate-50/70 transition-colors">
+                          <td className="px-6 py-4 font-mono font-bold text-slate-900">
+                            {inv.invoiceNumber}
+                          </td>
+                          <td className="px-6 py-4 text-slate-600">
+                            {new Date(inv.issuedDate).toLocaleDateString()}
+                          </td>
+                          <td className="px-6 py-4 text-slate-700">{inv.planDescription}</td>
+                          <td className="px-6 py-4 font-bold text-slate-900">
+                            ${(inv.amountCents / 100).toFixed(2)} {inv.currency}
+                          </td>
+                          <td className="px-6 py-4">
+                            <span
+                              className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${
+                                isPaid
+                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                  : isPending
+                                  ? 'bg-red-50 text-red-600 border-red-200'
+                                  : 'bg-slate-100 text-slate-600 border-slate-200'
+                              }`}
+                            >
+                              {isPaid ? 'PAID' : isPending ? 'NOT PAID' : inv.status}
+                            </span>
+                          </td>
+                          <td className="px-6 py-4">
+                            <div className="flex items-center justify-end gap-2">
+                              {isPending && (
+                                <button
+                                  type="button"
+                                  disabled={payingInvoiceId === inv.id}
+                                  onClick={() => handlePayInvoice(inv.id)}
+                                  className="px-3 py-1.5 rounded-lg bg-[#1646E5] hover:bg-[#1238BE] disabled:opacity-60 text-white text-[11px] font-bold cursor-pointer"
+                                >
+                                  {payingInvoiceId === inv.id ? 'Paying...' : 'Pay Now'}
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => setSelectedInvoice(inv)}
+                                className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                              >
+                                <Icon icon="solar:eye-bold" className="w-3.5 h-3.5" />
+                                <span>View</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => downloadInvoicePdf(inv, company, user)}
+                                className="px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-[#1646E5] text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                              >
+                                <Icon icon="solar:download-minimalistic-bold" className="w-3.5 h-3.5" />
+                                <span>Download</span>
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })
                   )}
                 </tbody>
               </table>
@@ -376,6 +473,14 @@ export default function SubscriptionView() {
           </div>
         </div>
       )}
+      <InvoiceModal
+        invoice={selectedInvoice}
+        company={company}
+        user={user}
+        paying={payingInvoiceId === selectedInvoice?.id}
+        onPay={handlePayInvoice}
+        onClose={() => setSelectedInvoice(null)}
+      />
     </div>
   );
 }
