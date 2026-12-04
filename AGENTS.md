@@ -41,6 +41,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 > - **No Fixed Container Bottlenecks**: Do NOT use `max-w-4xl` or `max-w-7xl` wrapper constraints on content containers. Use fluid responsive wrappers (`w-full mx-auto px-6 sm:px-8 lg:px-12`).
 > - **Brand Palette**: Royal Blue (`#1646E5`), Orange AI accent (`#FF5412`), soft background (`#F4F7FC` / `#FFFFFF`), and slate darks (`#0F172A`).
 
+### 5. Mandatory `README.md` Synchronization on Every Project Update
+> [!IMPORTANT]
+> **EVERY TIME you add, modify, or remove features, modules, APIs, pricing/billing flows, or architecture in this project, you MUST update `README.md` to keep the project overview, features, structure, and setup instructions accurate before committing and pushing to GitHub.**
+
 ---
 
 ## 📋 Project Status & Accomplishments Till Now
@@ -80,11 +84,11 @@ Recreated the landing page based on the user-provided reference design, fully cu
 - `images.unsplash.com` configured in `next.config.mjs` for optimized `<Image />` handling.
 
 ### 3. Company Portal Ecosystem
-- **Dashboard** (`/company/dashboard`): Evaluation tasks, pipeline donut chart, interview velocity trend line, and review tickets.
+- **Dashboard** (`/company/dashboard`): Dynamic DB-backed `<Company Name> Dashboard` header (`useCompanySession()`), live KPI cards, 2-column `AI Scorecard Distribution` + `Active & Scheduled Sessions` row, and a separate full-width `Proctoring Flags Requiring Review` section below.
 - **Candidate Hub** (`/company/candidate`): Auto-generated candidate IDs (`cdt-(a-z0-9)-(6char)`), single candidate add, batch CSV import, disabled profile archive, retention auto-disable schedules, and mobile responsive table.
 - **Profile & Account Settings** (`/company/profile`): Dedicated separate navigation tabs for Personal Details and Company Details. Avatar upload on edit only; dynamic company logo upload (`/api/upload-company-logo`) replacing brand logo across the portal.
 - **Notifications Center** (`/company/notifications`): Unread filter tabs, batch mark as read, and icon-based notification cards.
-- **Subscription & Licensing Hub** (`/company/subscription`): Active enterprise contract overview, real-time consumption gauges (interviews, CV parsing, seats, ATS sync), 4 subscribed product modules (H-Voice, H-Screen, H-Shield, H-Route), payment method, certified past invoices with PDF receipts, and interview credit top-up pack dialog.
+- **Subscription, PKR Billing & PDF Invoices** (`/company/subscription`): Active enterprise contract overview, real-time consumption gauges (interviews, candidate fair usage, reviewer seats), subscribed product modules, PKR interview credit top-up packs (`PKR 139,000` / `PKR 559,000` / `PKR 979,000`), unpaid-to-paid invoice flow (`POST` creates `PENDING` unpaid invoice -> `PATCH` marks `PAID` and credits subscription), reference-styled `InvoiceModal` using `/logo/hirevision-logo.svg` with `PAID` / `NOT PAID` rubber stamps, and direct binary `.pdf` file download.
 - **Sidebar & Header**: Dynamic expand/collapse sidebar (`w-64` vs `w-20`) with smooth body width responsiveness, brand SVG logo, profile dropdown with direct links to Profile & Subscription, and notification dropdown.
 
 ### 4. General, Product & Policy Pages
